@@ -8,6 +8,7 @@
     <string name="category_data">Data Processing</string>
     <string name="category_ui">UI Control</string>
     <string name="category_trigger">Triggers</string>
+    <string name="category_constraint">Constraints</string>
     <string name="category_template">Templates</string>
     <string name="category_feishu">Feishu</string>
     <string name="category_app_integration">App Integrations</string>

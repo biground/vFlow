@@ -8,6 +8,7 @@
     <string name="category_data">数据处理</string>
     <string name="category_ui">UI控制</string>
     <string name="category_trigger">触发器</string>
+    <string name="category_constraint">约束</string>
     <string name="category_template">模板</string>
     <string name="category_feishu">飞书</string>
     <string name="category_app_integration">应用集成</string>
