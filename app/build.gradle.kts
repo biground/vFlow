@@ -20,29 +20,49 @@ android {
     namespace = "com.chaomixian.vflow"
     compileSdk = 36
 
+    val releaseKeystoreFile = rootProject.file("vFlow.jks")
+    val releaseSigningPropsFile = rootProject.file("signing.properties")
+    val hasReleaseSigning = releaseKeystoreFile.exists() && releaseSigningPropsFile.exists()
+
+    val debugKeystoreFile = rootProject.file("debug.keystore")
+    val debugSigningPropsFile = rootProject.file("debug-signing.properties")
+    val hasDebugKeystore = debugKeystoreFile.exists()
+
     defaultConfig {
         applicationId = "com.chaomixian.vflow"
         minSdk = 29
         targetSdk = 36
-        versionCode = 48
-        versionName = "1.5.1"
+        versionCode = 49
+        versionName = "1.5.3-pr1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["AMAP_API_KEY"] = amapApiKey
+
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
     }
 
     signingConfigs {
         getByName("debug") {
-            val keystoreFile = rootProject.file("debug.keystore")
-            val signingPropsFile = rootProject.file("debug-signing.properties")
-
-            if (keystoreFile.exists()) {
+            if (hasReleaseSigning) {
                 val props = Properties()
-                if (signingPropsFile.exists()) {
-                    props.load(FileInputStream(signingPropsFile))
+                props.load(FileInputStream(releaseSigningPropsFile))
+
+                storeFile = releaseKeystoreFile
+                storePassword = props.getProperty("KEYSTORE_PASSWORD")
+                keyAlias = props.getProperty("KEYSTORE_ALIAS")
+                keyPassword = props.getProperty("KEY_PASSWORD")
+                println("ℹ️ Debug 构建复用 Release 签名")
+            } else if (hasDebugKeystore) {
+                val props = Properties()
+                if (debugSigningPropsFile.exists()) {
+                    props.load(FileInputStream(debugSigningPropsFile))
                 }
 
-                storeFile = keystoreFile
+                storeFile = debugKeystoreFile
                 storePassword = props.getProperty("KEYSTORE_PASSWORD", "android")
                 keyAlias = props.getProperty("KEYSTORE_ALIAS", "androiddebugkey")
                 keyPassword = props.getProperty("KEY_PASSWORD", "android")
@@ -52,14 +72,11 @@ android {
         }
 
         create("release") {
-            val keystoreFile = rootProject.file("vFlow.jks")
-            val signingPropsFile = rootProject.file("signing.properties")
-
-            if (keystoreFile.exists() && signingPropsFile.exists()) {
+            if (hasReleaseSigning) {
                 val props = Properties()
-                props.load(FileInputStream(signingPropsFile))
+                props.load(FileInputStream(releaseSigningPropsFile))
 
-                storeFile = keystoreFile
+                storeFile = releaseKeystoreFile
                 storePassword = props.getProperty("KEYSTORE_PASSWORD")
                 keyAlias = props.getProperty("KEYSTORE_ALIAS")
                 keyPassword = props.getProperty("KEY_PASSWORD")
@@ -71,7 +88,7 @@ android {
 
     buildTypes {
         debug {
-            if (rootProject.file("debug.keystore").exists()) {
+            if (hasReleaseSigning || hasDebugKeystore) {
                 signingConfig = signingConfigs.getByName("debug")
             }
         }
@@ -83,7 +100,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (rootProject.file("vFlow.jks").exists() && rootProject.file("signing.properties").exists()) {
+            if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
                 println("⚠️ Release 签名文件未找到")
@@ -91,12 +108,12 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     kotlin {
         compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
     // 启用 ViewBinding，可以更安全地访问视图
@@ -104,6 +121,13 @@ android {
         viewBinding = true
         aidl = true           // 启用aidl
         compose = true
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
     }
 
     splits {
@@ -120,6 +144,12 @@ android {
             excludes += "META-INF/INDEX.LIST"
             excludes += "META-INF/io.netty.versions.properties"
             excludes += "META-INF/DEPENDENCIES"
+        }
+        jniLibs {
+            pickFirsts += setOf(
+                "lib/**/libc++_shared.so",
+                "lib/**/libopencv_java4.so",
+            )
         }
     }
 }
@@ -157,6 +187,11 @@ dependencies {
     implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
     implementation("com.google.android.material:material:1.14.0-beta01")
 
+    // Code editor used by inline JavaScript template editing
+    implementation(platform("io.github.rosemoe:editor-bom:0.24.5"))
+    implementation("io.github.rosemoe:editor")
+    implementation("io.github.rosemoe:language-textmate")
+
     // 导航库
     implementation("androidx.navigation:navigation-fragment-ktx:2.9.7")
     implementation("androidx.navigation:navigation-ui-ktx:2.9.7")
@@ -176,6 +211,9 @@ dependencies {
 
     // Rhino JavaScript 引擎
     implementation("org.mozilla:rhino:1.9.0")
+
+    // 数学表达式求值
+    implementation("com.notkamui.libs:keval:2.0.0")
 
     // Shizuku API
     implementation("dev.rikka.shizuku:api:13.1.5")

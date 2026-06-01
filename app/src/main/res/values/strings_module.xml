@@ -11,6 +11,7 @@
     <string name="category_constraint">约束</string>
     <string name="category_template">模板</string>
     <string name="category_feishu">飞书</string>
+    <string name="category_app_integration">应用集成</string>
     <string name="category_core">Core (Beta)</string>
     <string name="category_file">文件</string>
     <string name="category_shizuku">Shizuku</string>
@@ -33,6 +34,26 @@
     <string name="module_config_app_start_min_check_interval">事件最小处理间隔</string>
     <string name="module_config_app_start_millis_value">%1$d ms</string>
     <string name="module_config_reset_defaults">恢复默认值</string>
+    <string name="module_config_section_screen_operation">屏幕操作</string>
+    <string name="module_config_screen_operation_pointer_enabled">显示鼠标指针</string>
+    <string name="module_config_screen_operation_pointer_enabled_desc">屏幕操作模块执行点击、长按或滑动时显示指针和移动过渡。</string>
+    <string name="module_config_screen_operation_pointer_style">光标样式</string>
+    <string name="module_config_screen_operation_pointer_style_standard">Sam Toki 标准</string>
+    <string name="module_config_screen_operation_pointer_style_standard_white">Sam Toki 标准白</string>
+    <string name="module_config_screen_operation_pointer_style_genshin">Sam Toki Genshin</string>
+    <string name="module_config_screen_operation_pointer_style_nahida">Sam Toki Nahida</string>
+    <string name="module_config_screen_operation_pointer_style_furina">Sam Toki Furina</string>
+    <string name="module_config_screen_operation_pointer_style_btr_ahoge">Sam Toki BTR Ahoge</string>
+    <string name="module_config_screen_operation_pointer_style_silent_witch">Sam Toki Silent Witch</string>
+    <string name="module_config_screen_operation_pointer_style_standard_short">标准</string>
+    <string name="module_config_screen_operation_pointer_style_standard_white_short">白色</string>
+    <string name="module_config_screen_operation_pointer_style_genshin_short">Genshin</string>
+    <string name="module_config_screen_operation_pointer_style_nahida_short">Nahida</string>
+    <string name="module_config_screen_operation_pointer_style_furina_short">Furina</string>
+    <string name="module_config_screen_operation_pointer_style_btr_ahoge_short">BTR</string>
+    <string name="module_config_screen_operation_pointer_style_silent_witch_short">Silent</string>
+    <string name="module_config_screen_operation_pointer_preview_desc">点击、长按和滑动时会展示对应的指针动作。</string>
+    <string name="module_config_screen_operation_pointer_credit">光标资源来自 SamToki/Sam-Toki-Mouse-Cursors，遵循 CC BY-NC-SA 3.0。</string>
     <string name="module_config_section_voice_trigger">语音触发器</string>
     <string name="module_config_voice_trigger_desc">管理语音触发器使用的全局模板、模型和监听参数。</string>
     <string name="module_config_voice_trigger_model_ready">模型状态：已安装</string>
@@ -294,6 +315,25 @@
     <string name="error_vflow_system_brightness_invalid_level_detail">亮度值必须是 0 到 255 之间的数字。</string>
     <string name="error_vflow_system_brightness_set_failed">设置失败</string>
     <string name="msg_vflow_system_brightness_setting">正在设置屏幕亮度为 %d...</string>
+
+    <!-- vflow.system.screen_rotation -->
+    <string name="module_vflow_system_screen_rotation_name">屏幕旋转</string>
+    <string name="module_vflow_system_screen_rotation_desc">控制自动旋转或锁定屏幕方向。</string>
+    <string name="param_vflow_system_screen_rotation_auto_rotate_name">自动旋转</string>
+    <string name="param_vflow_system_screen_rotation_direction_name">屏幕方向</string>
+    <string name="output_vflow_system_screen_rotation_success_name">是否成功</string>
+    <string name="summary_vflow_system_screen_rotation_auto">开启自动旋转</string>
+    <string name="summary_vflow_system_screen_rotation_prefix">锁定屏幕方向为 </string>
+    <string name="msg_vflow_system_screen_rotation_enabling_auto">正在开启自动旋转...</string>
+    <string name="msg_vflow_system_screen_rotation_locking">正在锁定屏幕方向为 %s...</string>
+    <string name="error_vflow_system_screen_rotation_invalid_direction">无效的屏幕方向</string>
+    <string name="error_vflow_system_screen_rotation_invalid_direction_detail">不支持的屏幕方向：%s</string>
+    <string name="error_vflow_system_screen_rotation_failed">设置屏幕旋转失败</string>
+    <string name="error_vflow_system_screen_rotation_failed_detail">发生未知错误</string>
+    <string name="option_vflow_system_screen_rotation_portrait">竖屏</string>
+    <string name="option_vflow_system_screen_rotation_landscape_left">横屏（左）</string>
+    <string name="option_vflow_system_screen_rotation_portrait_upside_down">反向竖屏</string>
+    <string name="option_vflow_system_screen_rotation_landscape_right">横屏（右）</string>
 
     <!-- vflow.system.set_clipboard -->
     <string name="module_vflow_system_set_clipboard_name">写入剪贴板</string>
@@ -644,6 +684,23 @@
     <string name="option_vflow_trigger_app_start_event_opened">打开时</string>
     <string name="option_vflow_trigger_app_start_event_closed">关闭时</string>
 
+    <!-- vflow.trigger.app_switch -->
+    <string name="module_vflow_trigger_app_switch_name">应用切换</string>
+    <string name="module_vflow_trigger_app_switch_desc">当前台应用发生切换时触发工作流，可排除指定应用</string>
+    <string name="param_vflow_trigger_app_switch_excluded_package_names_name">排除应用包名列表</string>
+    <string name="output_vflow_trigger_app_switch_package_name_name">当前应用包名</string>
+    <string name="output_vflow_trigger_app_switch_app_name_name">当前应用名称</string>
+    <string name="output_vflow_trigger_app_switch_previous_package_name_name">上一应用包名</string>
+    <string name="output_vflow_trigger_app_switch_previous_app_name_name">上一应用名称</string>
+    <string name="output_vflow_trigger_app_switch_class_name_name">当前窗口类名</string>
+    <string name="summary_vflow_trigger_app_switch_prefix">应用切换时触发，排除</string>
+    <string name="summary_vflow_trigger_app_switch_no_exclusions">无</string>
+    <string name="summary_vflow_trigger_app_switch_picker_no_exclusions">未排除应用时监听所有应用切换</string>
+    <string name="summary_vflow_trigger_app_switch_picker_selected">已排除：%1$s</string>
+    <string name="summary_vflow_trigger_two_apps">%1$s 和 %2$s</string>
+    <string name="summary_vflow_trigger_many_apps">%1$s 等 %2$d 个应用</string>
+    <string name="msg_vflow_trigger_app_switch_triggered">应用切换已触发</string>
+
     <!-- vflow.trigger.app_package -->
     <string name="module_vflow_trigger_app_package_name">应用安装卸载更新</string>
     <string name="module_vflow_trigger_app_package_desc">当应用被安装、卸载或更新时触发工作流</string>
@@ -778,18 +835,26 @@
     <!-- vflow.trigger.notification -->
     <string name="module_vflow_trigger_notification_name">通知触发</string>
     <string name="module_vflow_trigger_notification_desc">当收到符合条件的通知时触发工作流</string>
-    <string name="param_vflow_trigger_notification_app_filter_name">应用包名</string>
-    <string name="param_vflow_trigger_notification_title_filter_name">标题包含</string>
-    <string name="param_vflow_trigger_notification_content_filter_name">内容包含</string>
+    <string name="param_vflow_trigger_notification_app_filter_type_name">应用过滤方式</string>
+    <string name="param_vflow_trigger_notification_app_filter_name">应用</string>
+    <string name="param_vflow_trigger_notification_title_filter_type_name">标题过滤方式</string>
+    <string name="param_vflow_trigger_notification_title_filter_name">标题</string>
+    <string name="param_vflow_trigger_notification_content_filter_type_name">内容过滤方式</string>
+    <string name="param_vflow_trigger_notification_content_filter_name">内容</string>
+    <string name="option_vflow_trigger_notification_include">包含</string>
+    <string name="option_vflow_trigger_notification_exclude">不包含</string>
     <string name="output_vflow_trigger_notification_notification_object_name">通知对象</string>
     <string name="output_vflow_trigger_notification_package_name_name">应用包名</string>
     <string name="output_vflow_trigger_notification_title_name">通知标题</string>
     <string name="output_vflow_trigger_notification_content_name">通知内容</string>
     <string name="summary_vflow_trigger_notification_prefix">当收到 </string>
-    <string name="summary_vflow_trigger_notification_from">来自 </string>
+    <string name="summary_vflow_trigger_notification_app_contains"> 来自 </string>
+    <string name="summary_vflow_trigger_notification_app_not_contains"> 不来自 </string>
     <string name="summary_vflow_trigger_notification_and"> 且</string>
     <string name="summary_vflow_trigger_notification_title_contains"> 标题含 </string>
+    <string name="summary_vflow_trigger_notification_title_not_contains"> 标题不含 </string>
     <string name="summary_vflow_trigger_notification_content_contains"> 内容含 </string>
+    <string name="summary_vflow_trigger_notification_content_not_contains"> 内容不含 </string>
     <string name="summary_vflow_trigger_notification_any">任意</string>
     <string name="summary_vflow_trigger_notification_suffix"> 的通知时</string>
     <string name="msg_vflow_trigger_notification_received">通知已收到</string>
@@ -1072,6 +1137,7 @@
     <string name="param_vflow_data_text_processing_regex_group_name">提取组号（0=匹配项，1起=子匹配项）</string>
     <string name="output_vflow_data_text_processing_result_text_name">结果文本</string>
     <string name="output_vflow_data_text_processing_result_list_name">结果列表</string>
+    <string name="output_vflow_data_text_processing_all_groups_name">所有提取组</string>
     <string name="summary_vflow_data_text_processing_join_prefix">拼接: 将列表 </string>
     <string name="summary_vflow_data_text_processing_join_middle"> 用 </string>
     <string name="summary_vflow_data_text_processing_join_suffix"> 连接</string>
@@ -1136,6 +1202,7 @@
     <string name="param_vflow_data_calculation_operand1_name">数字1</string>
     <string name="param_vflow_data_calculation_operator_name">符号</string>
     <string name="param_vflow_data_calculation_operand2_name">数字2</string>
+    <string name="param_vflow_data_calculation_assign_to_name">赋值给</string>
     <string name="output_vflow_data_calculation_result_name">结果</string>
     <string name="summary_vflow_data_calculation_prefix">计算 </string>
     <string name="error_vflow_data_calculation_input_error">输入错误</string>
@@ -1146,6 +1213,19 @@
     <string name="error_vflow_data_calculation_division_failed">除法计算时发生错误: %s</string>
     <string name="error_vflow_data_calculation_calculation_error">计算错误</string>
     <string name="error_vflow_data_calculation_invalid_operator">无效的运算符: %s</string>
+
+    <!-- vflow.data.math_expression -->
+    <string name="module_vflow_data_math_expression_name">数学表达式</string>
+    <string name="module_vflow_data_math_expression_desc">使用 Keval 计算数学表达式，支持函数、常量和富文本变量。</string>
+    <string name="param_vflow_data_math_expression_expression_name">表达式</string>
+    <string name="param_vflow_data_math_expression_assign_to_name">赋值给</string>
+    <string name="hint_vflow_data_math_expression_expression">如：sqrt(16) + (2+3)(6+4)</string>
+    <string name="output_vflow_data_math_expression_result_name">结果</string>
+    <string name="summary_vflow_data_math_expression_prefix">计算表达式 </string>
+    <string name="error_vflow_data_math_expression_input_error">输入错误</string>
+    <string name="error_vflow_data_math_expression_empty">表达式不能为空</string>
+    <string name="error_vflow_data_math_expression_eval_error">表达式计算失败</string>
+    <string name="error_vflow_data_math_expression_eval_failed">无法计算表达式</string>
 
     <!-- vflow.data.base64 -->
     <string name="module_vflow_data_base64_name">Base64 编解码</string>
@@ -1551,6 +1631,9 @@
     <string name="module_vflow_interaction_ocr_name">文字识别 (OCR)</string>
     <string name="module_vflow_interaction_ocr_desc">识别图片中的文字，或查找指定文字的坐标</string>
     <string name="param_vflow_interaction_ocr_image_name">输入图片</string>
+    <string name="param_vflow_interaction_ocr_engine_name">识别引擎</string>
+    <string name="param_vflow_interaction_ocr_engine_opt_ml_kit">ML Kit</string>
+    <string name="param_vflow_interaction_ocr_engine_opt_pp_ocr_v5">PP-OCRv5</string>
     <string name="param_vflow_interaction_ocr_mode_name">模式</string>
     <string name="param_vflow_interaction_ocr_mode_opt_recognize">识别全文</string>
     <string name="param_vflow_interaction_ocr_mode_opt_find">查找文本</string>
@@ -1568,6 +1651,8 @@
     <string name="param_vflow_interaction_ocr_region_hint">留空则识别全屏</string>
     <string name="output_vflow_interaction_ocr_success_name">是否成功</string>
     <string name="output_vflow_interaction_ocr_full_text_name">识别到的文字</string>
+    <string name="output_vflow_interaction_ocr_text_list_name">文本列表</string>
+    <string name="output_vflow_interaction_ocr_structured_json_name">结构化 JSON</string>
     <string name="output_vflow_interaction_ocr_found_name">是否找到</string>
     <string name="output_vflow_interaction_ocr_count_name">找到数量</string>
     <string name="output_vflow_interaction_ocr_first_match_name">第一个结果 (区域)</string>
@@ -1622,6 +1707,7 @@
     <string name="output_vflow_interaction_ui_selector_count_name">找到数量</string>
     <string name="output_vflow_interaction_ui_selector_element_name">选中的控件</string>
     <string name="output_vflow_interaction_ui_selector_all_elements_name">所有控件</string>
+    <string name="output_vflow_interaction_ui_selector_all_text_name">所有文本</string>
     <string name="summary_vflow_interaction_ui_selector_prefix">使用选择器查找</string>
     <string name="option_vflow_interaction_ui_selector_result_first">第一个</string>
     <string name="option_vflow_interaction_ui_selector_result_last">最后一个</string>
@@ -1946,9 +2032,22 @@
     <string name="module_vflow_logic_while_end_desc">While 循环块的结束点</string>
     <string name="module_vflow_logic_while_end_name">结束循环</string>
 
+    <!-- vflow.logic.do_while_start -->
+    <string name="module_vflow_logic_do_while_start_desc">先执行循环体，再判断条件是否继续</string>
+    <string name="module_vflow_logic_do_while_start_name">循环直到</string>
+
+    <!-- vflow.logic.do_while_end -->
+    <string name="module_vflow_logic_do_while_end_desc">循环直到块的结束点，判断条件是否继续循环</string>
+    <string name="module_vflow_logic_do_while_end_name">结束循环</string>
+    <string name="param_vflow_logic_do_while_end_input1_name">输入</string>
+    <string name="param_vflow_logic_do_while_end_operator_name">条件</string>
+    <string name="param_vflow_logic_do_while_end_value1_name">比较值 1</string>
+    <string name="param_vflow_logic_do_while_end_value2_name">比较值 2</string>
+    <string name="output_vflow_logic_do_while_end_result_name">条件结果</string>
+
     <!-- vflow.logic.while_start -->
-    <string name="module_vflow_logic_while_start_desc">当条件为真时重复，直到条件不满足</string>
-    <string name="module_vflow_logic_while_start_name">循环直到</string>
+    <string name="module_vflow_logic_while_start_desc">满足条件时重复执行循环体</string>
+    <string name="module_vflow_logic_while_start_name">条件循环</string>
     <string name="param_vflow_logic_while_start_input1_name">输入</string>
     <string name="param_vflow_logic_while_start_operator_name">条件</string>
     <string name="param_vflow_logic_while_start_value1_name">比较值 1</string>
@@ -2153,6 +2252,28 @@
     <!-- vflow.system.wifi -->
     <string name="module_vflow_system_wifi_desc">开启、关闭或切换 Wi-Fi 状态。</string>
     <string name="module_vflow_system_wifi_name">Wi-Fi 设置</string>
+    <string name="module_vflow_integration_flclash_name">FlClash</string>
+    <string name="module_vflow_integration_flclash_desc">向 FlClash 发送启动、停止或切换代理状态的广播。</string>
+    <string name="param_vflow_integration_flclash_action_name">操作</string>
+    <string name="option_vflow_integration_flclash_action_start">启动</string>
+    <string name="option_vflow_integration_flclash_action_stop">停止</string>
+    <string name="option_vflow_integration_flclash_action_toggle">切换</string>
+    <string name="output_vflow_integration_flclash_success_name">成功</string>
+    <string name="output_vflow_integration_flclash_action_name">Action</string>
+    <string name="summary_vflow_integration_flclash_prefix">FlClash</string>
+    <string name="module_vflow_integration_clash_meta_name">Clash Meta</string>
+    <string name="module_vflow_integration_clash_meta_desc">向 Clash Meta for Android 发送启动、停止或切换代理状态的控制 Intent。</string>
+    <string name="param_vflow_integration_clash_meta_action_name">操作</string>
+    <string name="option_vflow_integration_clash_meta_action_start">启动</string>
+    <string name="option_vflow_integration_clash_meta_action_stop">停止</string>
+    <string name="option_vflow_integration_clash_meta_action_toggle">切换</string>
+    <string name="output_vflow_integration_clash_meta_success_name">成功</string>
+    <string name="output_vflow_integration_clash_meta_action_name">Action</string>
+    <string name="summary_vflow_integration_clash_meta_prefix">Clash Meta</string>
+    <string name="module_vflow_integration_ithome_check_in_name">IT之家签到</string>
+    <string name="module_vflow_integration_ithome_check_in_desc">打开 IT之家并完成每日签到。</string>
+    <string name="output_vflow_integration_ithome_check_in_success_name">成功</string>
+    <string name="summary_vflow_integration_ithome_check_in">IT之家签到</string>
     <string name="param_vflow_system_wifi_state_name">状态</string>
     <string name="output_vflow_system_wifi_success_name">成功</string>
     <string name="summary_vflow_system_wifi_suffix">WiFi</string>
@@ -2311,6 +2432,24 @@
     <string name="option_vflow_ui_interaction_update_visible_hide">隐藏</string>
     <string name="option_vflow_ui_interaction_update_visible_show">显示</string>
     <string name="option_vflow_ui_interaction_update_visible_unchanged">不变</string>
+
+    <!-- vflow.ui.screen_flash -->
+    <string name="module_vflow_ui_screen_flash_name">屏幕闪烁</string>
+    <string name="module_vflow_ui_screen_flash_desc">在屏幕上显示一个全屏颜色闪烁效果，用于视觉提示。</string>
+    <string name="param_vflow_ui_screen_flash_color_name">颜色</string>
+    <string name="param_vflow_ui_screen_flash_fade_in_name">淡入时长(ms)</string>
+    <string name="param_vflow_ui_screen_flash_hold_name">持续时长(ms)</string>
+    <string name="param_vflow_ui_screen_flash_fade_out_name">淡出时长(ms)</string>
+    <string name="param_vflow_ui_screen_flash_flash_count_name">闪烁次数</string>
+    <string name="param_vflow_ui_screen_flash_interval_name">闪烁间隔(ms)</string>
+    <string name="output_vflow_ui_screen_flash_success_name">是否成功</string>
+    <string name="error_vflow_ui_screen_flash_invalid_color">无效的颜色值</string>
+    <string name="error_vflow_ui_screen_flash_invalid_flash_count">闪烁次数必须大于 0</string>
+    <string name="msg_vflow_ui_screen_flash_showing">正在显示屏幕闪烁...</string>
+    <string name="label_flash_color">闪烁颜色</string>
+    <string name="label_select_color">选择颜色</string>
+    <string name="label_hex_input">输入十六进制颜色值</string>
+    <string name="label_confirm">确认</string>
 
     <!-- find_text -->
     <string name="module_find_text_name">查找文本</string>
@@ -2781,6 +2920,13 @@
     <string name="summary_vflow_system_mobile_data">移动数据:</string>
     <string name="option_vflow_system_mobile_data_enable">开启</string>
     <string name="option_vflow_system_mobile_data_disable">关闭</string>
+    <string name="error_vflow_system_mobile_data_param_error">参数错误</string>
+    <string name="error_vflow_system_mobile_data_execution_failed">执行失败</string>
+    <string name="msg_vflow_system_mobile_data_enabling">正在开启移动数据...</string>
+    <string name="msg_vflow_system_mobile_data_disabling">正在关闭移动数据...</string>
+    <string name="msg_vflow_system_mobile_data_done">移动数据%1$s完成</string>
+    <string name="error_vflow_system_mobile_data_unknown_action">未知的操作类型: %1$s</string>
+    <string name="error_vflow_system_mobile_data_failed">移动数据操作失败</string>
 
     <!-- vflow.interaction.get_current_activity -->
     <string name="module_vflow_interaction_get_current_activity_name">获取当前活动</string>
@@ -2949,6 +3095,13 @@
     <string name="option_vflow_device_flashlight_on">开启</string>
     <string name="option_vflow_device_flashlight_off">关闭</string>
 
+    <!-- vflow.system.get_battery_status -->
+    <string name="module_vflow_system_get_battery_status_name">获取电池状态</string>
+    <string name="module_vflow_system_get_battery_status_desc">获取电池和充电器状态</string>
+    <string name="summary_vflow_system_get_battery_status_prefix">获取电池状态</string>
+    <string name="output_vflow_system_battery_level_name">电池电量</string>
+    <string name="output_vflow_system_battery_is_charging_name">是否正在充电</string>
+    <string name="output_vflow_system_battery_temperature_name">电池温度</string>
     <!-- Shared Summaries -->
     <string name="summary_unknown_workflow">未知工作流</string>
     <string name="summary_no_workflow_selected">未选择工作流</string>
@@ -3037,8 +3190,11 @@
     <string name="summary_vflow_logic_loop_prefix">循环</string>
     <string name="summary_vflow_logic_loop_suffix">次</string>
     <string name="summary_vflow_logic_stop_and_return_prefix">返回</string>
-    <string name="summary_vflow_logic_while_prefix">循环直到</string>
-    <string name="summary_vflow_logic_while_suffix">不成立</string>
+    <string name="summary_vflow_logic_while_prefix">如果</string>
+    <string name="summary_vflow_logic_while_suffix">就循环</string>
+    <string name="summary_vflow_logic_do_while_start">开始循环</string>
+    <string name="summary_vflow_logic_do_while_prefix">直到</string>
+    <string name="summary_vflow_logic_do_while_suffix">不成立</string>
     <string name="summary_vflow_logic_loop_between">之间</string>
     <string name="summary_vflow_logic_loop_between_suffix">次</string>
     <string name="button_edit_gkd_rules">编辑规则文件</string>

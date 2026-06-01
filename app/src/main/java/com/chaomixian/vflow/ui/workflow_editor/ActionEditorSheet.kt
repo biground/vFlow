@@ -11,7 +11,10 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.use
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.module.*
@@ -40,6 +43,17 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
     private var allSteps: ArrayList<ActionStep>? = null
     var onSave: ((ActionStep) -> Unit)? = null
     var onMagicVariableRequested: ((inputId: String, currentParameters: Map<String, Any?>) -> Unit)? = null
+    var onInlineScriptVariableRequested: ((
+        inputId: String,
+        currentParameters: Map<String, Any?>,
+        targetSheet: InlineScriptEditorSheet
+    ) -> Unit)? = null
+    var onVariablePillEditRequested: ((
+        inputId: String,
+        currentParameters: Map<String, Any?>,
+        currentReference: String,
+        onUpdated: (String?) -> Unit
+    ) -> Unit)? = null
     var onStartActivityForResult: ((Intent, (resultCode: Int, data: Intent?) -> Unit) -> Unit)? = null
     private val inputViews = mutableMapOf<String, View>()
     private var customEditorHolder: CustomEditorViewHolder? = null
@@ -56,6 +70,11 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
     private var editorActionsContainer: LinearLayout? = null
     private var triggerConstraintsCard: MaterialCardView? = null
     private var triggerConstraintsContainer: LinearLayout? = null
+    private var actionEditorScroll: NestedScrollView? = null
+    private var keyboardToolbar: View? = null
+    private var focusedToolbarInputId: String? = null
+    private var isKeyboardVisible: Boolean = false
+    private var baseScrollPaddingBottom: Int = 0
 
     // 异常处理 UI 组件
     private var errorSettingsContent: LinearLayout? = null
@@ -99,8 +118,17 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
 
         // 初始化参数，首先使用模块定义的默认值
         currentParameters.initializeDefaults(module.getInputs())
+        if (existingStep == null) {
+            currentParameters.applyDefaultExecutionSettings(requireContext())
+        }
         // 然后用步骤已有的参数覆盖默认值
         existingStep?.parameters?.let { currentParameters.putAll(it) }
+    }
+
+    override fun onDestroyView() {
+        customEditorHolder?.onDestroy()
+        customEditorHolder = null
+        super.onDestroyView()
     }
 
     fun setOnPickerRequestedListener(listener: (InputDefinition) -> Unit) {
@@ -128,6 +156,10 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
         editorActionsContainer = view.findViewById(R.id.container_editor_actions)
         triggerConstraintsCard = view.findViewById(R.id.card_trigger_constraints)
         triggerConstraintsContainer = view.findViewById(R.id.container_trigger_constraints)
+        actionEditorScroll = view.findViewById(R.id.action_editor_scroll)
+        keyboardToolbar = view.findViewById(R.id.keyboard_toolbar)
+        baseScrollPaddingBottom = actionEditorScroll?.paddingBottom ?: 0
+        setupKeyboardToolbar(view)
 
         // 绑定错误处理容器
         errorSettingsContent = view.findViewById(R.id.container_execution_settings_content)
@@ -381,6 +413,83 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
         }
     }
 
+    private fun setupKeyboardToolbar(rootView: View) {
+        val toolbar = keyboardToolbar ?: return
+        val variableButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)
+        variableButton.setOnClickListener {
+            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
+            requestMagicVariableSelection(inputId)
+        }
+        val scriptButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)
+        scriptButton.setOnClickListener {
+            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
+            showInlineScriptEditor(initialScript = "", targetInputId = inputId) { script ->
+                insertInlineScriptIntoInput(inputId, script)
+            }
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            updateKeyboardToolbarVisibility()
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootView)
+    }
+
+    private fun updateKeyboardToolbarVisibility() {
+        val toolbar = keyboardToolbar ?: return
+        val inputDef = focusedToolbarInputDefinition()
+        val scroll = actionEditorScroll ?: return
+        val canInsertVariable = inputDef?.let { it.acceptsMagicVariable || it.acceptsNamedVariable } == true
+        val canInsertScript = inputDef?.allowsInlineScript == true
+        val shouldShow = isKeyboardVisible &&
+            focusedToolbarInputId != null &&
+            (canInsertVariable || canInsertScript)
+
+        toolbar.translationY = 0f
+        toolbar.isVisible = shouldShow
+        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)?.isVisible =
+            canInsertVariable
+        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)?.isVisible =
+            canInsertScript
+        val toolbarSpace = if (shouldShow) toolbar.height.takeIf { it > 0 } ?: (48 * resources.displayMetrics.density).toInt() else 0
+        scroll.setPadding(
+            scroll.paddingLeft,
+            scroll.paddingTop,
+            scroll.paddingRight,
+            baseScrollPaddingBottom + toolbarSpace
+        )
+    }
+
+    private fun focusedToolbarInputDefinition(): InputDefinition? {
+        val inputId = focusedToolbarInputId ?: focusedInputId ?: return null
+        return findDynamicInputDefinition(inputId)
+    }
+
+    private fun showInlineScriptEditor(
+        initialScript: String,
+        targetInputId: String?,
+        onDone: (String) -> Unit
+    ) {
+        val sheet = InlineScriptEditorSheet.newInstance(initialScript)
+        sheet.onDone = { script ->
+            if (script.isNotBlank()) {
+                onDone(script)
+            }
+        }
+        sheet.onVariableRequested = onVariableRequested@{
+            val inputId = targetInputId ?: focusedToolbarInputId ?: focusedInputId ?: return@onVariableRequested
+            readParametersFromUi()
+            onInlineScriptVariableRequested?.invoke(inputId, currentParameters.asMap(), sheet)
+        }
+        sheet.show(parentFragmentManager, "InlineScriptEditorSheet")
+    }
+
+    private fun insertInlineScriptIntoInput(inputId: String, script: String) {
+        val richTextView = findRichTextView(inputId) ?: return
+        richTextView.insertInlineScriptPill(script)
+    }
+
     /**
      * 构建异常处理策略的 UI。
      * 包含一个 RadioGroup 选择策略，以及重试相关的 Slider。
@@ -584,6 +693,8 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
                 onStartActivityForResult = onStartActivityForResult
             )
             customUiContainer?.addView(customEditorHolder!!.view)
+            bindKeyboardToolbarFocus(customEditorHolder!!.view)
+            bindCustomEditorKeyboardToolbarTargets(customEditorHolder!!)
         }
 
         customUiCard?.isVisible = uiModel.showCustomUi
@@ -848,7 +959,139 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
             }
         ).also { row ->
             bindImmediateDynamicInputUpdates(row, inputDef)
+            bindKeyboardToolbarFocus(row, inputDef)
         }
+    }
+
+    private fun bindKeyboardToolbarFocus(row: View, inputDef: InputDefinition) {
+        if (!inputDef.acceptsMagicVariable && !inputDef.acceptsNamedVariable && !inputDef.allowsInlineScript) {
+            return
+        }
+        findDescendantTextInputs(row).forEach { editText ->
+            bindKeyboardToolbarFocus(editText, inputDef.id, row)
+            bindInlineScriptEditing(editText)
+        }
+    }
+
+    private fun bindKeyboardToolbarFocus(root: View) {
+        findDescendantTextInputs(root).forEach { editText ->
+            val inputId = editText.tag as? String ?: return@forEach
+            val inputDef = findDynamicInputDefinition(inputId) ?: return@forEach
+            if (!inputDef.acceptsMagicVariable && !inputDef.acceptsNamedVariable && !inputDef.allowsInlineScript) {
+                return@forEach
+            }
+            bindKeyboardToolbarFocus(editText, inputId, root)
+            bindInlineScriptEditing(editText)
+        }
+    }
+
+    private fun bindCustomEditorKeyboardToolbarTargets(holder: CustomEditorViewHolder) {
+        holder.getKeyboardToolbarTargets().forEach { target ->
+            val inputDef = findDynamicInputDefinition(target.inputId) ?: return@forEach
+            if (!inputDef.acceptsMagicVariable && !inputDef.acceptsNamedVariable && !inputDef.allowsInlineScript) {
+                return@forEach
+            }
+            bindKeyboardToolbarFocus(target.view, target.inputId, holder.view)
+        }
+    }
+
+    private fun bindInlineScriptEditing(editText: com.google.android.material.textfield.TextInputEditText) {
+        val richTextView = editText as? RichTextView ?: return
+        richTextView.onInlineScriptEditRequested = { currentCode, onUpdated ->
+            val inputId = richTextView.tag as? String ?: focusedToolbarInputId ?: focusedInputId
+            showInlineScriptEditor(currentCode, inputId, onUpdated)
+        }
+        richTextView.onVariablePillEditRequested = onVariablePillEditRequested@{ currentReference, onUpdated ->
+            val inputId = richTextView.tag as? String
+                ?: focusedToolbarInputId
+                ?: focusedInputId
+                ?: return@onVariablePillEditRequested
+            readParametersFromUi()
+            onVariablePillEditRequested?.invoke(
+                inputId,
+                currentParameters.asMap(),
+                currentReference,
+                onUpdated
+            )
+        }
+    }
+
+    private fun bindKeyboardToolbarFocus(
+        editText: com.google.android.material.textfield.TextInputEditText,
+        inputId: String,
+        scope: View
+    ) {
+        editText.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                focusedToolbarInputId = inputId
+            } else if (focusedToolbarInputId == inputId && !hasFocusedTextInput(scope)) {
+                focusedToolbarInputId = null
+            }
+            updateKeyboardToolbarVisibility()
+        }
+        editText.setOnClickListener {
+            focusedToolbarInputId = inputId
+            updateKeyboardToolbarVisibility()
+        }
+    }
+
+    private fun bindKeyboardToolbarFocus(
+        targetView: View,
+        inputId: String,
+        scope: View
+    ) {
+        targetView.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                focusedToolbarInputId = inputId
+            } else if (focusedToolbarInputId == inputId && !hasFocusedToolbarTarget(scope)) {
+                focusedToolbarInputId = null
+            }
+            updateKeyboardToolbarVisibility()
+        }
+    }
+
+    private fun findDescendantTextInputs(root: View): List<com.google.android.material.textfield.TextInputEditText> {
+        val result = mutableListOf<com.google.android.material.textfield.TextInputEditText>()
+        collectDescendantTextInputs(root, result)
+        return result
+    }
+
+    private fun collectDescendantTextInputs(
+        view: View,
+        result: MutableList<com.google.android.material.textfield.TextInputEditText>
+    ) {
+        if (view is com.google.android.material.textfield.TextInputEditText) {
+            result.add(view)
+        }
+        if (view !is ViewGroup) {
+            return
+        }
+        for (index in 0 until view.childCount) {
+            collectDescendantTextInputs(view.getChildAt(index), result)
+        }
+    }
+
+    private fun hasFocusedTextInput(root: View): Boolean {
+        return findDescendantTextInputs(root).any { it.hasFocus() }
+    }
+
+    private fun hasFocusedToolbarTarget(root: View): Boolean {
+        if (hasFocusedTextInput(root)) return true
+        return customEditorHolder
+            ?.getKeyboardToolbarTargets()
+            ?.any { isDescendantOrSelf(root, it.view) && it.view.hasFocus() }
+            ?: false
+    }
+
+    private fun isDescendantOrSelf(root: View, candidate: View): Boolean {
+        if (root == candidate) return true
+        if (root !is ViewGroup) return false
+        for (index in 0 until root.childCount) {
+            if (isDescendantOrSelf(root.getChildAt(index), candidate)) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun bindImmediateDynamicInputUpdates(row: View, inputDef: InputDefinition) {
@@ -899,6 +1142,15 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
         return module.getDynamicInputs(currentStepForUi(), allSteps).find { it.id == inputId }
     }
 
+    private fun findRichTextView(inputId: String): RichTextView? {
+        return ActionEditorRichTextLocator.findRichTextView(
+            inputId = inputId,
+            inputDefinition = findDynamicInputDefinition(inputId),
+            inputViews = inputViews,
+            customEditorHolder = customEditorHolder
+        )
+    }
+
     private fun mergeCustomEditorParametersFromUi() {
         val uiProvider = module.uiProvider
         if (uiProvider != null && customEditorHolder != null && uiProvider.hasCustomEditor()) {
@@ -926,17 +1178,15 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
      * 更新输入框的变量。
      */
     fun updateInputWithVariable(inputId: String, variableReference: String) {
-        val inputDef = findDynamicInputDefinition(inputId)
         val path = ParamPath.parse(inputId)
-        val richTextView = ActionEditorRichTextLocator.findRichTextView(
-            inputId = inputId,
-            inputDefinition = inputDef,
-            inputViews = inputViews,
-            customEditorHolder = customEditorHolder
-        )
+        val richTextView = findRichTextView(inputId)
 
         if (richTextView != null) {
             richTextView.insertVariablePill(variableReference)
+            return
+        }
+
+        if (customEditorHolder?.insertVariable(inputId, variableReference) == true) {
             return
         }
 

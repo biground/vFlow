@@ -4,6 +4,7 @@ package com.chaomixian.vflow.ui.workflow_editor
 
 import android.content.Context
 import android.graphics.*
+import android.text.Spannable
 import android.text.Spanned
 import android.text.SpannableStringBuilder
 import android.text.style.ReplacementSpan
@@ -15,6 +16,8 @@ import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.VariableResolver
 import com.chaomixian.vflow.core.module.isMagicVariable
 import com.chaomixian.vflow.core.module.isNamedVariable
+import com.chaomixian.vflow.core.types.parser.TemplateParser
+import com.chaomixian.vflow.core.types.parser.TemplateSegment
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.pill.ParameterPillSpan
 import com.chaomixian.vflow.ui.workflow_editor.pill.PillTheme
@@ -34,6 +37,7 @@ import kotlin.math.roundToInt
  * - 颜色管理（已移到 PillTheme）
  */
 object PillRenderer {
+    private const val INLINE_SCRIPT_PLACEHOLDER = "\uFFFC"
 
     /**
      * 显示样式。
@@ -151,6 +155,10 @@ object PillRenderer {
         return variableReference
     }
 
+    private fun inlineScriptDisplayName(context: Context): String {
+        return context.getString(R.string.inline_script_pill_label)
+    }
+
     private fun truncate(text: String, maxLength: Int = 11): String {
         return if (text.length > maxLength) text.take(maxLength) + "..." else text
     }
@@ -235,37 +243,75 @@ object PillRenderer {
         context: Context
     ): SpannableStringBuilder {
         val spannable = SpannableStringBuilder()
-        val matcher = com.chaomixian.vflow.core.execution.VariableResolver.VARIABLE_PATTERN.matcher(rawText)
-        var lastEnd = 0
 
-        while (matcher.find()) {
-            // 添加变量引用之前的普通文本
-            spannable.append(rawText.substring(lastEnd, matcher.start()))
-
-            val variableRef = matcher.group(1)
-            if (variableRef != null) {
-                val resolvedInfo = PillVariableResolver.resolveVariable(context, variableRef, allSteps)
-                val color = resolvedInfo?.color
-                    ?: PillTheme.getColor(context, R.color.variable_pill_color)
-
-                if (mode == RenderMode.EDIT) {
-                    // ===== 编辑模式：保留原始变量引用 =====
-                    renderPillWithSpacing(spannable, variableRef, resolvedInfo?.displayName ?: variableRef, color, context, allSteps)
-                } else {
-                    // ===== 预览模式：替换为显示名称 =====
-                    val displayName = resolvedInfo?.displayName ?: variableRef
-                    renderPillWithSpacing(spannable, displayName, null, color, context, allSteps)
-                }
+        TemplateParser(rawText).parse().forEach { segment ->
+            when (segment) {
+                is TemplateSegment.Text -> spannable.append(segment.content)
+                is TemplateSegment.Variable -> renderVariablePill(
+                    spannable = spannable,
+                    variableRef = segment.rawExpression,
+                    mode = mode,
+                    allSteps = allSteps,
+                    context = context
+                )
+                is TemplateSegment.Script -> renderInlineScriptPill(spannable, segment, context)
             }
-            lastEnd = matcher.end()
-        }
-
-        // 添加剩余的普通文本
-        if (lastEnd < rawText.length) {
-            spannable.append(rawText.substring(lastEnd))
         }
 
         return spannable
+    }
+
+    private fun renderVariablePill(
+        spannable: SpannableStringBuilder,
+        variableRef: String,
+        mode: RenderMode,
+        allSteps: List<ActionStep>,
+        context: Context
+    ) {
+        val resolvedInfo = PillVariableResolver.resolveVariable(context, variableRef, allSteps)
+        val color = resolvedInfo?.color
+            ?: PillTheme.getColor(context, R.color.variable_pill_color)
+
+        if (mode == RenderMode.EDIT) {
+            renderPillWithSpacing(
+                spannable = spannable,
+                text = variableRef,
+                displayText = resolvedInfo?.displayName ?: variableRef,
+                color = color,
+                context = context,
+                allSteps = allSteps,
+                variableReference = variableRef
+            )
+        } else {
+            val displayName = resolvedInfo?.displayName ?: variableRef
+            renderPillWithSpacing(spannable, displayName, null, color, context, allSteps)
+        }
+    }
+
+    private fun renderInlineScriptPill(
+        spannable: SpannableStringBuilder,
+        script: TemplateSegment.Script,
+        context: Context
+    ) {
+        val displayName = inlineScriptDisplayName(context)
+        val color = PillTheme.getColor(context, R.color.inline_script_pill_color)
+        val start = spannable.length
+        spannable.append(INLINE_SCRIPT_PLACEHOLDER)
+        val end = spannable.length
+        spannable.setSpan(
+            RoundedBackgroundSpan(
+                context = context,
+                backgroundColor = color,
+                displayText = displayName,
+                allSteps = null,
+                rawText = script.rawExpression,
+                inlineScriptCode = script.code,
+                textColor = Color.BLACK
+            ),
+            start,
+            end,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
     }
 
     /**
@@ -286,7 +332,8 @@ object PillRenderer {
         displayText: String?,
         color: Int,
         context: Context,
-        allSteps: List<ActionStep>? = null
+        allSteps: List<ActionStep>? = null,
+        variableReference: String? = null
     ) {
         val start = spannable.length
         spannable.append(text)
@@ -294,9 +341,9 @@ object PillRenderer {
 
         spannable.setSpan(
             if (displayText != null) {
-                RoundedBackgroundSpan(context, color, displayText, allSteps)
+                RoundedBackgroundSpan(context, color, displayText, allSteps, variableReference = variableReference)
             } else {
-                RoundedBackgroundSpan(context, color, null, allSteps)
+                RoundedBackgroundSpan(context, color, null, allSteps, variableReference = variableReference)
             },
             start, end,
             android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -328,7 +375,15 @@ object PillRenderer {
 
         if (mode == RenderMode.EDIT) {
             // ===== 编辑模式：保留原始变量引用 =====
-            renderPillWithSpacing(spannable, variableRef, resolvedInfo?.displayName ?: variableRef, color, context, allSteps)
+            renderPillWithSpacing(
+                spannable = spannable,
+                text = variableRef,
+                displayText = resolvedInfo?.displayName ?: variableRef,
+                color = color,
+                context = context,
+                allSteps = allSteps,
+                variableReference = variableRef
+            )
         } else {
             // ===== 预览模式：替换为显示名称 =====
             val displayName = resolvedInfo?.displayName ?: variableRef
@@ -336,6 +391,19 @@ object PillRenderer {
         }
 
         return spannable
+    }
+
+    fun renderSingleInlineScriptPill(
+        code: String,
+        allSteps: List<ActionStep>,
+        context: Context
+    ): SpannableStringBuilder {
+        return renderToSpannable(
+            "{%$code%}",
+            RenderMode.EDIT,
+            allSteps,
+            context
+        )
     }
 
     /**
@@ -361,9 +429,12 @@ object PillRenderer {
         private val context: Context,
         private val backgroundColor: Int,
         private val displayText: String? = null,
-        private val allSteps: List<ActionStep>? = null
-    ) : ReplacementSpan() {
+        private val allSteps: List<ActionStep>? = null,
+        val rawText: String? = null,
+        val variableReference: String? = null,
+        val inlineScriptCode: String? = null,
         private val textColor: Int = Color.WHITE
+    ) : ReplacementSpan() {
         private val cornerRadius: Float = 25f
 
         // 内部 padding：文本与背景边界的间距
@@ -401,21 +472,28 @@ object PillRenderer {
             if (allSteps == null) return emptyList()
 
             val segments = mutableListOf<VariableSegment>()
-            val matcher = com.chaomixian.vflow.core.execution.VariableResolver.VARIABLE_PATTERN.matcher(text)
+            var currentOffset = 0
 
-            while (matcher.find()) {
-                val variableRef = matcher.group(1) ?: continue
-                val resolvedInfo = PillVariableResolver.resolveVariable(context, variableRef, allSteps)
-                val displayName = resolvedInfo?.displayName ?: variableRef
-                val color = resolvedInfo?.color ?: nestedPillColor
+            TemplateParser(text).parse().forEach { segment ->
+                when (segment) {
+                    is TemplateSegment.Text -> currentOffset += segment.content.length
+                    is TemplateSegment.Variable -> {
+                        val variableRef = segment.rawExpression
+                        val resolvedInfo = PillVariableResolver.resolveVariable(context, variableRef, allSteps)
+                        val displayName = resolvedInfo?.displayName ?: variableRef
+                        val color = resolvedInfo?.color ?: nestedPillColor
 
-                segments.add(VariableSegment(
-                    start = matcher.start(),
-                    end = matcher.end(),
-                    variableRef = variableRef,
-                    displayName = displayName,
-                    color = color
-                ))
+                        segments.add(VariableSegment(
+                            start = currentOffset,
+                            end = currentOffset + variableRef.length,
+                            variableRef = variableRef,
+                            displayName = displayName,
+                            color = color
+                        ))
+                        currentOffset += variableRef.length
+                    }
+                    is TemplateSegment.Script -> currentOffset += segment.rawExpression.length
+                }
             }
 
             return segments
@@ -438,8 +516,8 @@ object PillRenderer {
 
             // 如果包含变量引用，需要计算解析后的实际宽度
             val textWidth = if (allSteps != null &&
-                com.chaomixian.vflow.core.execution.VariableResolver.hasVariableReference(textToMeasure.toString())) {
-                calculateTextWidthWithVariables(paint, textToMeasure.toString())
+                com.chaomixian.vflow.core.execution.VariableResolver.hasVariableReference(textToMeasure)) {
+                calculateTextWidthWithVariables(paint, textToMeasure)
             } else {
                 paint.measureText(textToMeasure)
             }
@@ -455,6 +533,33 @@ object PillRenderer {
 
             // 返回总宽度 = 前间距 + 文本宽度 + 左右内部 padding + 后间距
             return (externalSpacingX + textWidth + internalPaddingX * 2 + externalSpacingX).roundToInt()
+        }
+
+        fun getClickableBounds(
+            paint: Paint,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            x: Float,
+            baseline: Int,
+            horizontalInset: Float
+        ): RectF {
+            val textToMeasure = displayText ?: text.substring(start, end)
+            val textWidth = if (allSteps != null &&
+                com.chaomixian.vflow.core.execution.VariableResolver.hasVariableReference(textToMeasure)) {
+                calculateTextWidthWithVariables(paint, textToMeasure)
+            } else {
+                paint.measureText(textToMeasure)
+            }
+            val bgStart = x + externalSpacingX
+            val bgEnd = bgStart + textWidth + internalPaddingX * 2
+            val inset = horizontalInset.coerceAtMost(((bgEnd - bgStart) / 2f).coerceAtLeast(0f))
+            return RectF(
+                bgStart + inset,
+                baseline + paint.fontMetrics.ascent - internalPaddingY,
+                bgEnd - inset,
+                baseline + paint.fontMetrics.descent + internalPaddingY
+            )
         }
 
         /**
@@ -498,11 +603,11 @@ object PillRenderer {
 
             // 检查是否包含变量引用
             val hasVariableRef = allSteps != null &&
-                com.chaomixian.vflow.core.execution.VariableResolver.hasVariableReference(textToDraw.toString())
+                com.chaomixian.vflow.core.execution.VariableResolver.hasVariableReference(textToDraw)
 
             // 计算文本宽度（如果包含变量引用，使用解析后的实际宽度）
             val textWidth = if (hasVariableRef) {
-                calculateTextWidthWithVariables(paint, textToDraw.toString())
+                calculateTextWidthWithVariables(paint, textToDraw)
             } else {
                 paint.measureText(textToDraw)
             }
@@ -523,14 +628,14 @@ object PillRenderer {
 
             // 绘制嵌套Pill（如果存在变量引用）
             if (hasVariableRef) {
-                drawNestedPills(canvas, textToDraw.toString(), bgStart + internalPaddingX, y, paint)
+                drawNestedPills(canvas, textToDraw, bgStart + internalPaddingX, y, paint)
             }
 
             // 绘制文本
             paint.color = textColor
             if (hasVariableRef) {
                 // 如果包含变量引用，分段绘制（使用显示名称）
-                drawTextWithVariableResolution(canvas, textToDraw.toString(), bgStart + internalPaddingX, y.toFloat(), paint)
+                drawTextWithVariableResolution(canvas, textToDraw, bgStart + internalPaddingX, y.toFloat(), paint)
             } else {
                 // 普通文本，直接绘制
                 canvas.drawText(textToDraw, 0, textToDraw.length, bgStart + internalPaddingX, y.toFloat(), paint)

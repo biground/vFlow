@@ -8,11 +8,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import com.google.android.material.button.MaterialButton
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.res.use
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -31,12 +33,24 @@ import java.util.LinkedHashMap
 
 class ActionPickerSheet : BottomSheetDialogFragment() {
     var onActionSelected: ((ActionModule) -> Unit)? = null
+    var onPasteClipboardClicked: (() -> Unit)? = null
 
     companion object {
         const val ARG_PICKER_MODE = "picker_mode"
         const val MODE_ACTION = "action"
         const val MODE_TRIGGER = "trigger"
         const val MODE_CONSTRAINT = "constraint"
+
+        private val FEATURED_MODULE_IDS = listOf(
+            "vflow.data.quick_view",
+            "vflow.interaction.screen_operation",
+            "vflow.variable.create",
+            "vflow.device.delay",
+            "vflow.logic.if.start",
+            "vflow.logic.do_while.start",
+            "vflow.shizuku.shell_command",
+            "vflow.integration.flclash"
+        )
     }
 
     private lateinit var recyclerView: RecyclerView
@@ -45,6 +59,7 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
     private lateinit var progressBar: ProgressBar
     private lateinit var noResultsView: TextView
     private lateinit var titleView: TextView
+    private lateinit var pasteWorkflowButton: MaterialButton
 
     private var allModuleGroups: Map<String, List<ActionModule>> = emptyMap()
     private var filteredModuleGroups: Map<String, List<ActionModule>> = emptyMap()
@@ -67,6 +82,12 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
         progressBar = view.findViewById(R.id.progress_bar)
         noResultsView = view.findViewById(R.id.text_view_no_results)
         titleView = view.findViewById(R.id.text_view_bottom_sheet_title)
+        pasteWorkflowButton = view.findViewById(R.id.button_paste_workflow)
+        pasteWorkflowButton.isVisible = onPasteClipboardClicked != null && WorkflowClipboardStore.hasSteps()
+        pasteWorkflowButton.setOnClickListener {
+            onPasteClipboardClicked?.invoke()
+            dismiss()
+        }
 
         setupRecyclerView()
         setupSearch()
@@ -119,6 +140,12 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
                 if (recentModules.isNotEmpty()) {
                     localizedModules[""] = recentModules
                 }
+
+                val featuredModules = FEATURED_MODULE_IDS.mapNotNull { ModuleRegistry.getModule(it) }
+                    .filter { it.metadata.getResolvedCategoryId() != ModuleCategories.TRIGGER }
+                if (featuredModules.isNotEmpty()) {
+                    localizedModules[requireContext().getString(R.string.label_featured_modules)] = featuredModules
+                }
             }
 
             // 将其他分类名转换为本地化名称并添加
@@ -135,6 +162,9 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
                     MODE_CONSTRAINT -> getString(R.string.picker_select_constraint)
                     else -> getString(R.string.picker_select_action)
                 }
+                pasteWorkflowButton.isVisible = pickerMode == MODE_ACTION &&
+                    onPasteClipboardClicked != null &&
+                    WorkflowClipboardStore.hasSteps()
                 setupPermissionChips()
                 progressBar.visibility = View.GONE
                 recyclerView.visibility = View.VISIBLE

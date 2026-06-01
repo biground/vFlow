@@ -20,7 +20,6 @@ import com.chaomixian.vflow.core.types.basic.VBoolean
 import com.chaomixian.vflow.core.types.basic.VList
 import com.chaomixian.vflow.core.types.basic.VDictionary
 import com.chaomixian.vflow.core.types.complex.VImage
-import com.chaomixian.vflow.core.types.parser.VariablePathParser
 import com.chaomixian.vflow.core.utils.StorageManager
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
@@ -31,6 +30,7 @@ import com.chaomixian.vflow.services.ExecutionNotificationManager
 import com.chaomixian.vflow.services.ExecutionNotificationState
 import com.chaomixian.vflow.services.ExecutionUIService
 import com.chaomixian.vflow.services.ServiceStateBus
+import com.chaomixian.vflow.services.WorkflowExecutionWakeLockManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.TimeoutCancellationException
 import java.io.File
@@ -188,6 +188,7 @@ object WorkflowExecutor {
                 )
                 DebugLogger.d("WorkflowExecutor", "开始执行主工作流: ${workflow.name} (ID: ${workflow.id})")
                 ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Running(0, "正在开始..."))
+                WorkflowExecutionWakeLockManager.acquireIfEnabled(context.applicationContext, executionInstanceId)
 
                 // 创建本次执行的独立工作目录
                 val workDir = File(StorageManager.tempDir, "exec_$executionInstanceId")
@@ -279,6 +280,8 @@ object WorkflowExecutor {
 
                     // 使用 NonCancellable 上下文，确保即使协程被取消（如手动停止），清理和广播逻辑也能完整执行
                     withContext(NonCancellable) {
+                        WorkflowExecutionWakeLockManager.release(executionInstanceId)
+
                         // 执行结束后清理工作目录
                         try {
                             if (workDir.exists()) {
@@ -392,12 +395,31 @@ object WorkflowExecutor {
 
         when (val result = module.execute(triggerContext) {}) {
             is ExecutionResult.Success -> {
-                executionContext.stepOutputs[triggerStep.id] = VObjectFactory.fromMapAny(result.outputs)
+                val triggerOutputs = VObjectFactory.fromMapAny(result.outputs)
+                val triggerOutputSchema = outputSchema(module, triggerStep, workflow.allSteps)
+                workflow.triggers
+                    .filter { sameTypeTrigger ->
+                        sameTypeTrigger.moduleId == triggerStep.moduleId &&
+                            outputSchema(module, sameTypeTrigger, workflow.allSteps) == triggerOutputSchema
+                    }
+                    .forEach { sameTypeTrigger ->
+                        executionContext.stepOutputs[sameTypeTrigger.id] = triggerOutputs
+                    }
             }
             is ExecutionResult.Failure -> {
                 throw IllegalStateException(result.errorMessage)
             }
             else -> Unit
+        }
+    }
+
+    private fun outputSchema(
+        module: ActionModule,
+        step: ActionStep,
+        allSteps: List<ActionStep>
+    ): List<Triple<String, String, String?>> {
+        return module.getDynamicOutputs(step, allSteps).map { output ->
+            Triple(output.id, output.typeName, output.listElementType)
         }
     }
 
@@ -503,83 +525,40 @@ object WorkflowExecutor {
                 namedVariables = namedVariables
             )
 
-            // 统一解析所有变量引用
-            step.parameters.forEach { (key, value) ->
-                if (value is String) {
-                    when {
-                        // 1. 魔法变量 ({{...}})
-                        value.isMagicVariable() -> {
-                            val parts = VariablePathParser.parseVariableReference(value)
-                            val sourceStepId = parts.getOrNull(0)
-                            val sourceOutputId = parts.getOrNull(1)
-
-                            if (sourceStepId == VariablePathParser.GLOBAL_VARIABLE_NAMESPACE && sourceOutputId != null) {
-                                val rootObj = initialContext.getGlobalVariable(sourceOutputId)
-                                if (parts.size > 2) {
-                                    var currentVObj = rootObj
-                                    for (i in 2 until parts.size) {
-                                        val propName = parts[i]
-                                        val nextVObj = currentVObj.getProperty(propName)
-                                        currentVObj = nextVObj ?: VNull
-                                    }
-                                    executionContext.magicVariables[key] = currentVObj
-                                } else {
-                                    executionContext.magicVariables[key] = rootObj
-                                }
-                            } else if (sourceStepId != null && sourceOutputId != null) {
-                                val rootObj = stepOutputs[sourceStepId]?.get(sourceOutputId)
-                                if (rootObj != null) {
-                                    if (parts.size > 2) {
-                                        // 有属性访问 (path长度 > 2)，启用 VObject 系统
-                                        // 递归获取属性值
-                                        var currentVObj = VObjectFactory.from(rootObj)
-                                        for (i in 2 until parts.size) {
-                                            val propName = parts[i]
-                                            val nextVObj = currentVObj.getProperty(propName)
-                                            currentVObj = nextVObj ?: VNull
-                                        }
-                                        // 保留 VObject 包装，支持隐式类型转换
-                                        executionContext.magicVariables[key] = currentVObj
-                                    } else {
-                                        // 无属性访问，直接引用原始对象 (保留 ImageVariable 类型，适配旧模块)
-                                        executionContext.magicVariables[key] = rootObj
-                                    }
+            val parameterResolutionFailure = runCatching {
+                // 统一解析所有变量引用
+                step.parameters.forEach { (key, value) ->
+                    if (value is String) {
+                        when {
+                            // 1. 魔法变量 ({{...}})
+                            value.isMagicVariable() -> {
+                                VariableResolver.resolveSingleVariableReference(value, executionContext)?.let { resolved ->
+                                    executionContext.magicVariables[key] = resolved
                                 }
                             }
-                        }
 
-                        // 2. 命名变量 ([[...]])
-                        value.isNamedVariable() -> {
-                            val parts = VariablePathParser.parseNamedVariablePath(value) ?: emptyList()
-                            val varName = parts.firstOrNull()
-
-                            if (varName != null && namedVariables.containsKey(varName)) {
-                                val rootObj = namedVariables[varName]
-                                if (parts.size > 1) {
-                                    // 命名变量属性访问
-                                    var currentVObj = VObjectFactory.from(rootObj)
-                                    for (i in 1 until parts.size) {
-                                        val propName = parts[i]
-                                        val nextVObj = currentVObj.getProperty(propName)
-                                        currentVObj = nextVObj ?: VNull
-                                    }
-                                    // 保留 VObject 包装，支持隐式类型转换
-                                    executionContext.magicVariables[key] = currentVObj
-                                } else {
-                                    // rootObj 可能是 null，需要处理
-                                    executionContext.magicVariables[key] = rootObj ?: VNull
+                            // 2. 命名变量 ([[...]])
+                            value.isNamedVariable() -> {
+                                VariableResolver.resolveSingleVariableReference(value, executionContext)?.let { resolved ->
+                                    executionContext.magicVariables[key] = resolved
                                 }
                             }
-                        }
 
-                        // 3. 混合情况：包含变量引用的普通字符串 (如 "静态文本{{uuid.success}}")
-                        VariableResolver.isComplex(value) -> {
-                            // 使用 VariableResolver 解析混合字符串，然后包装为 VString
-                            val resolved = VariableResolver.resolve(value, executionContext)
-                            executionContext.magicVariables[key] = VString(resolved)
+                            // 3. 混合情况：包含变量引用的普通字符串 (如 "静态文本{{uuid.success}}")
+                            VariableResolver.isComplex(value) -> {
+                                // 使用 VariableResolver 解析混合字符串，然后包装为 VString
+                                val resolved = VariableResolver.resolve(value, executionContext)
+                                executionContext.magicVariables[key] = VString(resolved)
+                            }
                         }
                     }
                 }
+            }.exceptionOrNull()
+
+            val preExecutionFailure = parameterResolutionFailure?.let { error ->
+                val message = formatExecutionExceptionMessage(error, "参数解析失败")
+                DebugLogger.e("WorkflowExecutor", "步骤参数解析失败: $message")
+                ExecutionResult.Failure("参数解析失败", message)
             }
 
             // 使用本地 DebugLogger，它会自动记录到 detailedLog
@@ -602,9 +581,16 @@ object WorkflowExecutor {
                     delay(retryInterval)
                 }
 
-                finalResult = module.execute(executionContext) { progressUpdate ->
-                    DebugLogger.d("WorkflowExecutor", "[进度] ${module.metadata.name}: ${progressUpdate.message}")
-                    ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Running(progress, progressUpdate.message))
+                finalResult = preExecutionFailure ?: try {
+                    module.execute(executionContext) { progressUpdate ->
+                        DebugLogger.d("WorkflowExecutor", "[进度] ${module.metadata.name}: ${progressUpdate.message}")
+                        ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Running(progress, progressUpdate.message))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    DebugLogger.e("WorkflowExecutor", "模块执行异常: ${module.metadata.name}", e)
+                    executionExceptionToFailure(e)
                 }
 
                 if (finalResult is ExecutionResult.Success || finalResult is ExecutionResult.Signal) {
@@ -780,6 +766,27 @@ object WorkflowExecutor {
             }
         }
         return returnValue // 返回子工作流的结果
+    }
+
+    private fun executionExceptionToFailure(error: Exception): ExecutionResult.Failure {
+        return when (error) {
+            is InlineScriptEvaluator.InlineScriptExecutionException -> {
+                ExecutionResult.Failure(
+                    errorTitle = "Inline JavaScript 执行失败",
+                    errorMessage = formatExecutionExceptionMessage(error, "Inline JavaScript 执行失败")
+                )
+            }
+            else -> {
+                ExecutionResult.Failure(
+                    errorTitle = "模块执行异常",
+                    errorMessage = formatExecutionExceptionMessage(error, "模块执行异常")
+                )
+            }
+        }
+    }
+
+    private fun formatExecutionExceptionMessage(error: Throwable, fallback: String): String {
+        return error.localizedMessage ?: error.message ?: fallback
     }
 
     /**

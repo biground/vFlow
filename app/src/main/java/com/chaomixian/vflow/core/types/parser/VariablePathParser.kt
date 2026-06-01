@@ -1,6 +1,11 @@
 // 文件: main/java/com/chaomixian/vflow/core/types/parser/VariablePathParser.kt
 package com.chaomixian.vflow.core.types.parser
 
+import com.chaomixian.vflow.core.execution.VariableInfo
+import com.chaomixian.vflow.core.module.ModuleRegistry
+import com.chaomixian.vflow.core.types.VTypeRegistry
+import com.chaomixian.vflow.core.workflow.model.ActionStep
+
 /**
  * 变量路径解析器
  *
@@ -35,25 +40,70 @@ object VariablePathParser {
      * @return 路径段列表，例如 "list.0.name" → ["list", "0", "name"]
      */
     fun parsePath(expression: String): List<String> {
-        // 简单按点分割，不支持方括号
         val path = mutableListOf<String>()
         val buffer = StringBuilder()
         var i = 0
+        var braceDepth = 0
+        var bracketDepth = 0
 
         while (i < expression.length) {
             val c = expression[i]
 
             when (c) {
-                // 遇到点号：将缓冲区内容作为一个路径元素
+                '{' -> {
+                    if (i + 1 < expression.length && expression[i + 1] == '{') {
+                        braceDepth++
+                        buffer.append("{{")
+                        i += 2
+                    } else {
+                        buffer.append(c)
+                        i++
+                    }
+                }
+
+                '}' -> {
+                    if (i + 1 < expression.length && expression[i + 1] == '}' && braceDepth > 0) {
+                        braceDepth--
+                        buffer.append("}}")
+                        i += 2
+                    } else {
+                        buffer.append(c)
+                        i++
+                    }
+                }
+
+                '[' -> {
+                    if (i + 1 < expression.length && expression[i + 1] == '[') {
+                        bracketDepth++
+                        buffer.append("[[")
+                        i += 2
+                    } else {
+                        buffer.append(c)
+                        i++
+                    }
+                }
+
+                ']' -> {
+                    if (i + 1 < expression.length && expression[i + 1] == ']' && bracketDepth > 0) {
+                        bracketDepth--
+                        buffer.append("]]")
+                        i += 2
+                    } else {
+                        buffer.append(c)
+                        i++
+                    }
+                }
+
                 '.' -> {
-                    if (buffer.isNotEmpty()) {
+                    if (braceDepth == 0 && bracketDepth == 0 && buffer.isNotEmpty()) {
                         path.add(buffer.toString().trim())
                         buffer.clear()
+                    } else {
+                        buffer.append(c)
                     }
                     i++
                 }
 
-                // 普通字符
                 else -> {
                     buffer.append(c)
                     i++
@@ -61,7 +111,6 @@ object VariablePathParser {
             }
         }
 
-        // 添加最后一个路径元素
         if (buffer.isNotEmpty()) {
             path.add(buffer.toString().trim())
         }
@@ -94,6 +143,38 @@ object VariablePathParser {
         if (path.isEmpty()) return variableRef
 
         return buildNamedVariableReference(path.first(), path.drop(1))
+    }
+
+    fun canonicalizeVariableReference(variableRef: String, allSteps: List<ActionStep>): String {
+        val parsed = parseSingleVariableReference(variableRef) ?: return variableRef
+        if (parsed.isNamedVariable) {
+            return canonicalizeNamedVariableReference(variableRef)
+        }
+
+        val path = parsed.path
+        if (path.size < 3) return variableRef
+        if (path.firstOrNull() == GLOBAL_VARIABLE_NAMESPACE) return variableRef
+
+        val stepId = path[0]
+        val outputId = path[1]
+        val sourceStep = allSteps.find { it.id == stepId } ?: return variableRef
+        val sourceModule = ModuleRegistry.getModule(sourceStep.moduleId) ?: return variableRef
+        val outputDef = sourceModule.getDynamicOutputs(sourceStep, allSteps).find { it.id == outputId } ?: return variableRef
+
+        var currentTypeId = outputDef.listElementType ?: outputDef.typeName
+        val canonicalSegments = mutableListOf(stepId, outputId)
+
+        path.drop(2).forEach { segment ->
+            val canonical = VTypeRegistry.getType(currentTypeId)
+                .properties
+                .firstOrNull { it.matches(segment) }
+                ?.name
+                ?: segment
+            canonicalSegments += canonical
+            currentTypeId = VTypeRegistry.getPropertyType(currentTypeId, canonical)?.id ?: return@forEach
+        }
+
+        return "{{${canonicalSegments.joinToString(".")}}}"
     }
 
     fun buildNamedVariableReference(name: String, pathSegments: List<String> = emptyList()): String {

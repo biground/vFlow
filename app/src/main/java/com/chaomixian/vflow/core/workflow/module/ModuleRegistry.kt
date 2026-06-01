@@ -6,6 +6,7 @@ import android.content.ContentValues.TAG
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.workflow.module.data.*
 import com.chaomixian.vflow.core.workflow.module.file.*
+import com.chaomixian.vflow.core.workflow.module.integration.*
 import com.chaomixian.vflow.core.workflow.module.interaction.*
 import com.chaomixian.vflow.core.workflow.module.logic.*
 import com.chaomixian.vflow.core.workflow.module.network.*
@@ -68,6 +69,7 @@ object ModuleRegistry {
         register(ManualTriggerModule(), context)
         register(ReceiveShareTriggerModule(), context)
         register(AppStartTriggerModule(), context)
+        register(AppSwitchTriggerModule(), context)
         register(AppPackageTriggerModule(), context)
         register(ClipboardTriggerModule(), context)
         register(KeyEventTriggerModule(), context)
@@ -112,7 +114,6 @@ object ModuleRegistry {
         register(AutoGLMModule(), context)
         register(FindTextUntilModule(), context)
         register(FindImageModule(), context)
-        register(OperitModule(), context)
         register(GetCurrentActivityModule(), context)
 
         // 逻辑控制
@@ -126,6 +127,8 @@ object ModuleRegistry {
         register(JumpModule(), context)
         register(WhileModule(), context)
         register(EndWhileModule(), context)
+        register(DoWhileModule(), context)
+        register(EndDoWhileModule(), context)
         register(BreakLoopModule(), context)
         register(ContinueLoopModule(), context)
         register(StopWorkflowModule(), context)
@@ -140,6 +143,7 @@ object ModuleRegistry {
         register(ModifyVariableModule(), context)
         register(GetVariableModule(), context)
         register(CalculationModule(), context)
+        register(MathExpressionModule(), context)
         register(TextProcessingModule(), context)
         register(TextSplitModule(), context)
         register(TextReplaceModule(), context)
@@ -197,6 +201,7 @@ object ModuleRegistry {
         register(WifiModule(), context)
         register(BluetoothModule(), context)
         register(BrightnessModule(), context)
+        register(ScreenRotationModule(), context)
         register(MobileDataModule(), context)
         register(GetScreenStateModule(), context)
         register(WakeScreenModule(), context)
@@ -217,6 +222,17 @@ object ModuleRegistry {
         register(VibrationModeModule(), context)
         register(VibrationModule(), context)
         register(FlashlightModule(), context)
+        register(GetBatteryStatusModule(), context)
+
+        // 应用集成
+        register(FlClashModule(), context)
+        register(ClashMetaModule(), context)
+        register(IThomeCheckInModule(), context)
+        register(AlipayShortcutsModule(), context)
+        register(WeChatShortcutsModule(), context)
+        register(ColorOSShortcutsModule(), context)
+        register(GeminiAssistantModule(), context)
+        register(OperitModule(), context)
 
         // Core (Beta) 模块
         // 网络控制组
@@ -252,10 +268,6 @@ object ModuleRegistry {
 
         // Shizuku 模块
         register(ShellCommandModule(), context)
-        register(AlipayShortcutsModule(), context)
-        register(WeChatShortcutsModule(), context)
-        register(ColorOSShortcutsModule(), context)
-        register(GeminiAssistantModule(), context)
 
         // Snippet 模板
         register(FindTextUntilSnippet(), context)
@@ -275,6 +287,7 @@ object ModuleRegistry {
         register(UiInputModule(), context)
         register(UiButtonModule(), context)
         register(UiSwitchModule(), context)
+        register(ScreenFlashModule(), context)
 
         // 交互逻辑 (事件监听 / 更新 / 关闭 / 获取值)
         register(OnUiEventModule(), context)

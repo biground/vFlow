@@ -6,6 +6,7 @@ import com.chaomixian.vflow.core.execution.VariableType
 import com.chaomixian.vflow.core.module.ActionModule
 import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.ModuleRegistry
+import com.chaomixian.vflow.core.module.OutputDefinition
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.parser.VariablePathParser
 import com.chaomixian.vflow.core.workflow.GlobalVariableStore
@@ -119,6 +120,7 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
         val targetInputDef = findTargetInputDefinition(targetInputId, editingModule, currentParams, allSteps) ?: return null
         val editingActionIndex = (editingStepPosition - triggerStepCount).coerceAtLeast(0)
         val groupedStepOutputs = linkedMapOf<String, MutableList<MagicVariableItem>>()
+        val emittedTriggerSchemas = mutableSetOf<String>()
 
         for (i in (editingStepPosition - 1) downTo 0) {
             val step = allSteps[i]
@@ -133,13 +135,14 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
             }
 
             if (outputs.isEmpty()) continue
+            if (i < triggerStepCount && !emittedTriggerSchemas.add(triggerSchemaKey(step.moduleId, outputs))) continue
             val groupName = buildGroupTitle(i, triggerStepCount, module.metadata.getLocalizedName(context))
             val items = outputs.map { outputDef ->
                 MagicVariableItem(
                     variableReference = "{{${step.id}.${outputDef.id}}}",
                     variableName = outputDef.getLocalizedName(context),
-                    originDescription = typeDescription(outputDef.typeName),
-                    typeId = outputDef.typeName
+                    originDescription = outputTypeDescription(outputDef),
+                    typeId = pickerTypeId(outputDef)
                 )
             }
             groupedStepOutputs.getOrPut(groupName) { mutableListOf() }.addAll(items)
@@ -176,6 +179,20 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
         )
     }
 
+    private fun triggerSchemaKey(moduleId: String, outputs: List<OutputDefinition>): String {
+        return buildString {
+            append(moduleId)
+            outputs.forEach { output ->
+                append('|')
+                append(output.id)
+                append(':')
+                append(output.typeName)
+                append(':')
+                append(output.listElementType.orEmpty())
+            }
+        }
+    }
+
     private fun findTargetInputDefinition(
         targetInputId: String,
         editingModule: ActionModule,
@@ -206,8 +223,8 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
             MagicVariableItem(
                 variableReference = "{{${loopStep.id}.${outputDef.id}}}",
                 variableName = outputDef.getLocalizedName(context),
-                originDescription = typeDescription(outputDef.typeName),
-                typeId = outputDef.typeName
+                originDescription = outputTypeDescription(outputDef),
+                typeId = pickerTypeId(outputDef)
             )
         }
         groupedStepOutputs.getOrPut(groupName) { mutableListOf() }.addAll(items)
@@ -231,12 +248,8 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
             MagicVariableItem(
                 variableReference = "{{${forEachStep.id}.${outputDef.id}}}",
                 variableName = outputDef.getLocalizedName(context),
-                originDescription = when {
-                    outputDef.listElementType != null -> typeDescription(outputDef.listElementType)
-                    outputDef.typeName == VTypeRegistry.ANY.id -> ""
-                    else -> typeDescription(outputDef.typeName)
-                },
-                typeId = outputDef.listElementType ?: outputDef.typeName
+                originDescription = outputTypeDescription(outputDef),
+                typeId = pickerTypeId(outputDef)
             )
         }
         groupedStepOutputs.getOrPut(groupName) { mutableListOf() }.addAll(items)
@@ -263,7 +276,31 @@ internal class WorkflowEditorMagicVariableCatalogBuilder(
     }
 
     private fun typeDescription(typeId: String): String {
-        return "(${typeId.split('.').last()})"
+        return "(${VTypeRegistry.getType(typeId).getLocalizedName(context)})"
+    }
+
+    private fun outputTypeDescription(outputDef: OutputDefinition): String {
+        if (outputDef.typeName == VTypeRegistry.ANY.id) return ""
+        if (outputDef.typeName != VTypeRegistry.LIST.id) {
+            return typeDescription(outputDef.typeName)
+        }
+
+        val listLabel = VTypeRegistry.getType(VTypeRegistry.LIST.id).getLocalizedName(context)
+        val elementLabel = outputDef.listElementType
+            ?.let { VTypeRegistry.getType(it).getLocalizedName(context) }
+        return if (elementLabel != null) {
+            "($listLabel<$elementLabel>)"
+        } else {
+            "($listLabel)"
+        }
+    }
+
+    private fun pickerTypeId(outputDef: OutputDefinition): String {
+        return if (outputDef.typeName == VTypeRegistry.LIST.id) {
+            VTypeRegistry.LIST.id
+        } else {
+            outputDef.typeName
+        }
     }
 
     private companion object {

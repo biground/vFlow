@@ -11,6 +11,7 @@
     <string name="category_constraint">Constraints</string>
     <string name="category_template">Templates</string>
     <string name="category_feishu">Feishu</string>
+    <string name="category_app_integration">App Integrations</string>
     <string name="category_core">Core (Beta)</string>
     <string name="category_file">File</string>
     <string name="category_shizuku">Shizuku</string>
@@ -33,6 +34,26 @@
     <string name="module_config_app_start_min_check_interval">Minimum event handling interval</string>
     <string name="module_config_app_start_millis_value">%1$d ms</string>
     <string name="module_config_reset_defaults">Reset defaults</string>
+    <string name="module_config_section_screen_operation">Screen Operations</string>
+    <string name="module_config_screen_operation_pointer_enabled">Show mouse pointer</string>
+    <string name="module_config_screen_operation_pointer_enabled_desc">Show pointer motion when Screen Operation modules tap, long-press, or swipe.</string>
+    <string name="module_config_screen_operation_pointer_style">Cursor style</string>
+    <string name="module_config_screen_operation_pointer_style_standard">Sam Toki Standard</string>
+    <string name="module_config_screen_operation_pointer_style_standard_white">Sam Toki Standard White</string>
+    <string name="module_config_screen_operation_pointer_style_genshin">Sam Toki Genshin</string>
+    <string name="module_config_screen_operation_pointer_style_nahida">Sam Toki Nahida</string>
+    <string name="module_config_screen_operation_pointer_style_furina">Sam Toki Furina</string>
+    <string name="module_config_screen_operation_pointer_style_btr_ahoge">Sam Toki BTR Ahoge</string>
+    <string name="module_config_screen_operation_pointer_style_silent_witch">Sam Toki Silent Witch</string>
+    <string name="module_config_screen_operation_pointer_style_standard_short">Standard</string>
+    <string name="module_config_screen_operation_pointer_style_standard_white_short">White</string>
+    <string name="module_config_screen_operation_pointer_style_genshin_short">Genshin</string>
+    <string name="module_config_screen_operation_pointer_style_nahida_short">Nahida</string>
+    <string name="module_config_screen_operation_pointer_style_furina_short">Furina</string>
+    <string name="module_config_screen_operation_pointer_style_btr_ahoge_short">BTR</string>
+    <string name="module_config_screen_operation_pointer_style_silent_witch_short">Silent</string>
+    <string name="module_config_screen_operation_pointer_preview_desc">Taps, long-presses, and swipes show matching pointer actions.</string>
+    <string name="module_config_screen_operation_pointer_credit">Cursor assets from SamToki/Sam-Toki-Mouse-Cursors, licensed under CC BY-NC-SA 3.0.</string>
     <string name="module_config_section_voice_trigger">Voice Trigger</string>
     <string name="module_config_voice_trigger_desc">Manage the shared voice trigger template, model, and listening settings.</string>
     <string name="module_config_voice_trigger_model_ready">Model status: Installed</string>
@@ -644,6 +665,23 @@
     <string name="option_vflow_trigger_app_start_event_opened">Opened</string>
     <string name="option_vflow_trigger_app_start_event_closed">Closed</string>
 
+    <!-- vflow.trigger.app_switch -->
+    <string name="module_vflow_trigger_app_switch_name">App Switch</string>
+    <string name="module_vflow_trigger_app_switch_desc">Trigger workflow when the foreground app changes, with optional excluded apps</string>
+    <string name="param_vflow_trigger_app_switch_excluded_package_names_name">Excluded App Package List</string>
+    <string name="output_vflow_trigger_app_switch_package_name_name">Current Package Name</string>
+    <string name="output_vflow_trigger_app_switch_app_name_name">Current App Name</string>
+    <string name="output_vflow_trigger_app_switch_previous_package_name_name">Previous Package Name</string>
+    <string name="output_vflow_trigger_app_switch_previous_app_name_name">Previous App Name</string>
+    <string name="output_vflow_trigger_app_switch_class_name_name">Current Window Class Name</string>
+    <string name="summary_vflow_trigger_app_switch_prefix">Trigger on app switch, excluding</string>
+    <string name="summary_vflow_trigger_app_switch_no_exclusions">none</string>
+    <string name="summary_vflow_trigger_app_switch_picker_no_exclusions">No excluded apps, listens to all app switches</string>
+    <string name="summary_vflow_trigger_app_switch_picker_selected">Excluded: %1$s</string>
+    <string name="summary_vflow_trigger_two_apps">%1$s and %2$s</string>
+    <string name="summary_vflow_trigger_many_apps">%1$s and %2$d apps</string>
+    <string name="msg_vflow_trigger_app_switch_triggered">App switch triggered</string>
+
     <!-- vflow.trigger.app_package -->
     <string name="module_vflow_trigger_app_package_name">App Install/Remove/Update</string>
     <string name="module_vflow_trigger_app_package_desc">Trigger workflow when an app is installed, removed, or updated</string>
@@ -778,18 +816,26 @@
     <!-- vflow.trigger.notification -->
     <string name="module_vflow_trigger_notification_name">Notification Trigger</string>
     <string name="module_vflow_trigger_notification_desc">Trigger workflow when notification matching criteria is received</string>
-    <string name="param_vflow_trigger_notification_app_filter_name">Package Name</string>
-    <string name="param_vflow_trigger_notification_title_filter_name">Title Contains</string>
-    <string name="param_vflow_trigger_notification_content_filter_name">Content Contains</string>
+    <string name="param_vflow_trigger_notification_app_filter_type_name">App Filter Mode</string>
+    <string name="param_vflow_trigger_notification_app_filter_name">Apps</string>
+    <string name="param_vflow_trigger_notification_title_filter_type_name">Title Filter Mode</string>
+    <string name="param_vflow_trigger_notification_title_filter_name">Title</string>
+    <string name="param_vflow_trigger_notification_content_filter_type_name">Content Filter Mode</string>
+    <string name="param_vflow_trigger_notification_content_filter_name">Content</string>
+    <string name="option_vflow_trigger_notification_include">Include</string>
+    <string name="option_vflow_trigger_notification_exclude">Exclude</string>
     <string name="output_vflow_trigger_notification_notification_object_name">Notification Object</string>
     <string name="output_vflow_trigger_notification_package_name_name">Package Name</string>
     <string name="output_vflow_trigger_notification_title_name">Notification Title</string>
     <string name="output_vflow_trigger_notification_content_name">Notification Content</string>
     <string name="summary_vflow_trigger_notification_prefix">When receiving</string>
-    <string name="summary_vflow_trigger_notification_from"> from </string>
+    <string name="summary_vflow_trigger_notification_app_contains"> from </string>
+    <string name="summary_vflow_trigger_notification_app_not_contains"> not from </string>
     <string name="summary_vflow_trigger_notification_and"> and</string>
     <string name="summary_vflow_trigger_notification_title_contains"> title contains </string>
+    <string name="summary_vflow_trigger_notification_title_not_contains"> title does not contain </string>
     <string name="summary_vflow_trigger_notification_content_contains"> content contains </string>
+    <string name="summary_vflow_trigger_notification_content_not_contains"> content does not contain </string>
     <string name="summary_vflow_trigger_notification_any">any</string>
     <string name="summary_vflow_trigger_notification_suffix"> notification</string>
     <string name="msg_vflow_trigger_notification_received">Notification received</string>
@@ -1072,6 +1118,7 @@
     <string name="param_vflow_data_text_processing_regex_group_name">Extract Group (0=full match, 1+=capturing group)</string>
     <string name="output_vflow_data_text_processing_result_text_name">Result Text</string>
     <string name="output_vflow_data_text_processing_result_list_name">Result List</string>
+    <string name="output_vflow_data_text_processing_all_groups_name">All Extracted Groups</string>
     <string name="summary_vflow_data_text_processing_join_prefix">Join list</string>
     <string name="summary_vflow_data_text_processing_join_middle">with</string>
     <string name="summary_vflow_data_text_processing_join_suffix">join</string>
@@ -1136,6 +1183,7 @@
     <string name="param_vflow_data_calculation_operand1_name">Number 1</string>
     <string name="param_vflow_data_calculation_operator_name">Operator</string>
     <string name="param_vflow_data_calculation_operand2_name">Number 2</string>
+    <string name="param_vflow_data_calculation_assign_to_name">Assign To</string>
     <string name="output_vflow_data_calculation_result_name">Result</string>
     <string name="summary_vflow_data_calculation_prefix">Calculate</string>
     <string name="error_vflow_data_calculation_input_error">Input Error</string>
@@ -1146,6 +1194,19 @@
     <string name="error_vflow_data_calculation_division_failed">Error during division: %s</string>
     <string name="error_vflow_data_calculation_calculation_error">Calculation Error</string>
     <string name="error_vflow_data_calculation_invalid_operator">Invalid operator: %s</string>
+
+    <!-- vflow.data.math_expression -->
+    <string name="module_vflow_data_math_expression_name">Math Expression</string>
+    <string name="module_vflow_data_math_expression_desc">Evaluate math expressions with Keval, including functions, constants, and rich-text variables.</string>
+    <string name="param_vflow_data_math_expression_expression_name">Expression</string>
+    <string name="param_vflow_data_math_expression_assign_to_name">Assign To</string>
+    <string name="hint_vflow_data_math_expression_expression">Example: sqrt(16) + (2+3)(6+4)</string>
+    <string name="output_vflow_data_math_expression_result_name">Result</string>
+    <string name="summary_vflow_data_math_expression_prefix">Evaluate expression </string>
+    <string name="error_vflow_data_math_expression_input_error">Input Error</string>
+    <string name="error_vflow_data_math_expression_empty">Expression cannot be empty</string>
+    <string name="error_vflow_data_math_expression_eval_error">Expression Evaluation Failed</string>
+    <string name="error_vflow_data_math_expression_eval_failed">Unable to evaluate expression</string>
 
     <!-- vflow.data.base64 -->
     <string name="module_vflow_data_base64_name">Base64 Encode/Decode</string>
@@ -1551,6 +1612,9 @@
     <string name="module_vflow_interaction_ocr_name">OCR</string>
     <string name="module_vflow_interaction_ocr_desc">Recognize text in image, or find coordinates of specified text</string>
     <string name="param_vflow_interaction_ocr_image_name">Input Image</string>
+    <string name="param_vflow_interaction_ocr_engine_name">Recognition Engine</string>
+    <string name="param_vflow_interaction_ocr_engine_opt_ml_kit">ML Kit</string>
+    <string name="param_vflow_interaction_ocr_engine_opt_pp_ocr_v5">PP-OCRv5</string>
     <string name="param_vflow_interaction_ocr_mode_name">Mode</string>
     <string name="param_vflow_interaction_ocr_mode_opt_recognize">Recognize Full Text</string>
     <string name="param_vflow_interaction_ocr_mode_opt_find">Find Text</string>
@@ -1568,6 +1632,8 @@
     <string name="param_vflow_interaction_ocr_region_hint">Leave empty for full screen</string>
     <string name="output_vflow_interaction_ocr_success_name">Success</string>
     <string name="output_vflow_interaction_ocr_full_text_name">Recognized Text</string>
+    <string name="output_vflow_interaction_ocr_text_list_name">Text List</string>
+    <string name="output_vflow_interaction_ocr_structured_json_name">Structured JSON</string>
     <string name="output_vflow_interaction_ocr_found_name">Found</string>
     <string name="output_vflow_interaction_ocr_count_name">Count</string>
     <string name="output_vflow_interaction_ocr_first_match_name">First Match (Region)</string>
@@ -1622,6 +1688,7 @@
     <string name="output_vflow_interaction_ui_selector_count_name">Match Count</string>
     <string name="output_vflow_interaction_ui_selector_element_name">Selected Element</string>
     <string name="output_vflow_interaction_ui_selector_all_elements_name">All Elements</string>
+    <string name="output_vflow_interaction_ui_selector_all_text_name">All Text</string>
     <string name="summary_vflow_interaction_ui_selector_prefix">Find using selector</string>
     <string name="option_vflow_interaction_ui_selector_result_first">First</string>
     <string name="option_vflow_interaction_ui_selector_result_last">Last</string>
@@ -1946,9 +2013,22 @@
     <string name="module_vflow_logic_while_end_desc">End point of While loop block</string>
     <string name="module_vflow_logic_while_end_name">End Loop</string>
 
+    <!-- vflow.logic.do_while_start -->
+    <string name="module_vflow_logic_do_while_start_desc">Execute loop body first, then check condition to continue</string>
+    <string name="module_vflow_logic_do_while_start_name">Loop Until</string>
+
+    <!-- vflow.logic.do_while_end -->
+    <string name="module_vflow_logic_do_while_end_desc">End point of Loop Until block, evaluates condition to continue loop</string>
+    <string name="module_vflow_logic_do_while_end_name">End Loop</string>
+    <string name="param_vflow_logic_do_while_end_input1_name">Input</string>
+    <string name="param_vflow_logic_do_while_end_operator_name">Condition</string>
+    <string name="param_vflow_logic_do_while_end_value1_name">Compare Value 1</string>
+    <string name="param_vflow_logic_do_while_end_value2_name">Compare Value 2</string>
+    <string name="output_vflow_logic_do_while_end_result_name">Condition Result</string>
+
     <!-- vflow.logic.while_start -->
-    <string name="module_vflow_logic_while_start_desc">Repeat while condition is true until condition is not met</string>
-    <string name="module_vflow_logic_while_start_name">Loop Until</string>
+    <string name="module_vflow_logic_while_start_desc">Repeat the loop body while the condition is met</string>
+    <string name="module_vflow_logic_while_start_name">Conditional Loop</string>
     <string name="param_vflow_logic_while_start_input1_name">Input</string>
     <string name="param_vflow_logic_while_start_operator_name">Condition</string>
     <string name="param_vflow_logic_while_start_value1_name">Compare Value 1</string>
@@ -2153,6 +2233,28 @@
     <!-- vflow.system.wifi -->
     <string name="module_vflow_system_wifi_desc">Turn on, off, or toggle Wi-Fi state.</string>
     <string name="module_vflow_system_wifi_name">Wi-Fi Settings</string>
+    <string name="module_vflow_integration_flclash_name">FlClash</string>
+    <string name="module_vflow_integration_flclash_desc">Send a broadcast to FlClash to start, stop, or toggle proxy state.</string>
+    <string name="param_vflow_integration_flclash_action_name">Action</string>
+    <string name="option_vflow_integration_flclash_action_start">Start</string>
+    <string name="option_vflow_integration_flclash_action_stop">Stop</string>
+    <string name="option_vflow_integration_flclash_action_toggle">Toggle</string>
+    <string name="output_vflow_integration_flclash_success_name">Success</string>
+    <string name="output_vflow_integration_flclash_action_name">Action</string>
+    <string name="summary_vflow_integration_flclash_prefix">FlClash</string>
+    <string name="module_vflow_integration_clash_meta_name">Clash Meta</string>
+    <string name="module_vflow_integration_clash_meta_desc">Send a control intent to Clash Meta for Android to start, stop, or toggle proxy state.</string>
+    <string name="param_vflow_integration_clash_meta_action_name">Action</string>
+    <string name="option_vflow_integration_clash_meta_action_start">Start</string>
+    <string name="option_vflow_integration_clash_meta_action_stop">Stop</string>
+    <string name="option_vflow_integration_clash_meta_action_toggle">Toggle</string>
+    <string name="output_vflow_integration_clash_meta_success_name">Success</string>
+    <string name="output_vflow_integration_clash_meta_action_name">Action</string>
+    <string name="summary_vflow_integration_clash_meta_prefix">Clash Meta</string>
+    <string name="module_vflow_integration_ithome_check_in_name">IT Home Check-in</string>
+    <string name="module_vflow_integration_ithome_check_in_desc">Open IT Home and complete the daily check-in.</string>
+    <string name="output_vflow_integration_ithome_check_in_success_name">Success</string>
+    <string name="summary_vflow_integration_ithome_check_in">IT Home check-in</string>
     <string name="param_vflow_system_wifi_state_name">State</string>
     <string name="output_vflow_system_wifi_success_name">Success</string>
     <string name="summary_vflow_system_wifi_suffix">WiFi</string>
@@ -2781,6 +2883,13 @@
     <string name="summary_vflow_system_mobile_data">Mobile Data:</string>
     <string name="option_vflow_system_mobile_data_enable">Enable</string>
     <string name="option_vflow_system_mobile_data_disable">Disable</string>
+    <string name="error_vflow_system_mobile_data_param_error">Invalid parameter</string>
+    <string name="error_vflow_system_mobile_data_execution_failed">Execution failed</string>
+    <string name="msg_vflow_system_mobile_data_enabling">Enabling mobile data...</string>
+    <string name="msg_vflow_system_mobile_data_disabling">Disabling mobile data...</string>
+    <string name="msg_vflow_system_mobile_data_done">Mobile data %1$s completed</string>
+    <string name="error_vflow_system_mobile_data_unknown_action">Unknown action type: %1$s</string>
+    <string name="error_vflow_system_mobile_data_failed">Mobile data operation failed</string>
 
     <!-- vflow.interaction.get_current_activity -->
     <string name="module_vflow_interaction_get_current_activity_name">Get Current Activity</string>
@@ -2898,6 +3007,25 @@
     <string name="msg_vflow_system_vibration_mode_setting">Setting vibration mode: %1$s...</string>
     <string name="msg_vflow_system_vibration_mode_completed">Vibration mode updated</string>
 
+    <!-- vflow.system.screen_rotation -->
+    <string name="module_vflow_system_screen_rotation_name">Screen Rotation</string>
+    <string name="module_vflow_system_screen_rotation_desc">Control auto-rotate or lock the screen orientation.</string>
+    <string name="param_vflow_system_screen_rotation_auto_rotate_name">Auto Rotate</string>
+    <string name="param_vflow_system_screen_rotation_direction_name">Screen Orientation</string>
+    <string name="output_vflow_system_screen_rotation_success_name">Success</string>
+    <string name="summary_vflow_system_screen_rotation_auto">Enable auto-rotate</string>
+    <string name="summary_vflow_system_screen_rotation_prefix">Lock screen orientation to </string>
+    <string name="msg_vflow_system_screen_rotation_enabling_auto">Enabling auto-rotate...</string>
+    <string name="msg_vflow_system_screen_rotation_locking">Locking screen orientation to %s...</string>
+    <string name="error_vflow_system_screen_rotation_invalid_direction">Invalid screen orientation</string>
+    <string name="error_vflow_system_screen_rotation_invalid_direction_detail">Unsupported screen orientation: %s</string>
+    <string name="error_vflow_system_screen_rotation_failed">Failed to change screen rotation</string>
+    <string name="error_vflow_system_screen_rotation_failed_detail">Unknown error occurred</string>
+    <string name="option_vflow_system_screen_rotation_portrait">Portrait</string>
+    <string name="option_vflow_system_screen_rotation_landscape_left">Landscape Left</string>
+    <string name="option_vflow_system_screen_rotation_portrait_upside_down">Portrait Upside Down</string>
+    <string name="option_vflow_system_screen_rotation_landscape_right">Landscape Right</string>
+
     <!-- vflow.device.vibration -->
     <string name="module_vflow_device_vibration_name">Vibration</string>
     <string name="module_vflow_device_vibration_desc">Trigger device vibration with configurable duration and patterns</string>
@@ -2949,6 +3077,13 @@
     <string name="option_vflow_device_flashlight_on">On</string>
     <string name="option_vflow_device_flashlight_off">Off</string>
 
+    <!-- vflow.system.get_battery_status -->
+    <string name="module_vflow_system_get_battery_status_name">Get Battery Status</string>
+    <string name="module_vflow_system_get_battery_status_desc">Get battery and charger status.</string>
+    <string name="summary_vflow_system_get_battery_status_prefix">Get Battery Status</string>
+    <string name="output_vflow_system_battery_level_name">Battery Level</string>
+    <string name="output_vflow_system_battery_is_charging_name">Is Charging</string>
+    <string name="output_vflow_system_battery_temperature_name">Battery Temperature</string>
     <!-- Shared Summaries -->
     <string name="summary_unknown_workflow">Unknown workflow</string>
     <string name="summary_no_workflow_selected">No workflow selected</string>
@@ -3037,8 +3172,11 @@
     <string name="summary_vflow_logic_loop_prefix">Loop</string>
     <string name="summary_vflow_logic_loop_suffix">times</string>
     <string name="summary_vflow_logic_stop_and_return_prefix">Return</string>
-    <string name="summary_vflow_logic_while_prefix">Loop until</string>
-    <string name="summary_vflow_logic_while_suffix">is false</string>
+    <string name="summary_vflow_logic_while_prefix">If</string>
+    <string name="summary_vflow_logic_while_suffix">then loop</string>
+    <string name="summary_vflow_logic_do_while_start">Start Loop</string>
+    <string name="summary_vflow_logic_do_while_prefix">Until</string>
+    <string name="summary_vflow_logic_do_while_suffix">is false</string>
     <string name="summary_vflow_logic_loop_between">between</string>
     <string name="summary_vflow_logic_loop_between_suffix">and</string>
     <string name="button_edit_gkd_rules">Edit rule file</string>
@@ -3220,5 +3358,20 @@
     <string name="param_vflow_ui_switch_trigger">Toggle trigger</string>
     <string name="param_vflow_ui_content">Content</string>
     <string name="param_vflow_ui_content_optional">Content (optional)</string>
+
+    <!-- vflow.ui.screen_flash -->
+    <string name="module_vflow_ui_screen_flash_name">Screen Flash</string>
+    <string name="module_vflow_ui_screen_flash_desc">Show a fullscreen color flash on the screen as a visual cue.</string>
+    <string name="param_vflow_ui_screen_flash_color_name">Color</string>
+    <string name="param_vflow_ui_screen_flash_fade_in_name">Fade-in duration (ms)</string>
+    <string name="param_vflow_ui_screen_flash_hold_name">Hold duration (ms)</string>
+    <string name="param_vflow_ui_screen_flash_fade_out_name">Fade-out duration (ms)</string>
+    <string name="param_vflow_ui_screen_flash_flash_count_name">Flash count</string>
+    <string name="param_vflow_ui_screen_flash_interval_name">Flash interval (ms)</string>
+    <string name="output_vflow_ui_screen_flash_success_name">Success</string>
+    <string name="error_vflow_ui_screen_flash_invalid_color">Invalid color value</string>
+    <string name="error_vflow_ui_screen_flash_invalid_flash_count">Flash count must be greater than 0</string>
+    <string name="msg_vflow_ui_screen_flash_showing">Showing screen flash...</string>
+
     <string name="summary_vflow_core_set_nfc">NFC</string>
 </resources>
