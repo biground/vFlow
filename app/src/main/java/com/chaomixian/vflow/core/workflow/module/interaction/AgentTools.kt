@@ -12,7 +12,6 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.annotation.RequiresApi
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.module.ExecutionResult
@@ -260,7 +259,6 @@ class AgentTools(private val context: ExecutionContext) {
      * 2. 全局模糊扫描 (处理文本细微差异)
      * 3. OCR 视觉查找 (最终兜底，专门对付微信/游戏等非标准UI)
      */
-    @RequiresApi(Build.VERSION_CODES.R)
     suspend fun clickElement(target: String): String {
         DebugLogger.d(TAG, "Agent请求点击元素(文本/ID): $target Display: $targetDisplayId")
         val service = ServiceStateBus.getAccessibilityService()
@@ -299,7 +297,7 @@ class AgentTools(private val context: ExecutionContext) {
                     if (!result.startsWith("Failed")) return result
                 }
             }
-        } else if (targetDisplayId > 0 && service != null) {
+        } else if (targetDisplayId > 0 && service != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // 尝试在虚拟屏幕上查找 (如果支持多窗口检索)
             val windows = service.windows
             val targetWindow = windows.find { it.displayId == targetDisplayId }
@@ -333,7 +331,6 @@ class AgentTools(private val context: ExecutionContext) {
     /**
      * 等待元素消失。
      */
-    @RequiresApi(Build.VERSION_CODES.R)
     suspend fun waitForElementToDisappear(target: String, timeoutMillis: Long = 30000): String {
         DebugLogger.d(TAG, "开始等待元素消失: $target, 超时: ${timeoutMillis}ms")
         val service = ServiceStateBus.getAccessibilityService()
@@ -346,7 +343,11 @@ class AgentTools(private val context: ExecutionContext) {
             while (true) {
                 // 如果是虚拟屏幕，尝试获取对应窗口
                 val root = if (targetDisplayId > 0) {
-                    service.windows.find { it.displayId == targetDisplayId }?.root
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        service.windows.find { it.displayId == targetDisplayId }?.root
+                    } else {
+                        null
+                    }
                 } else {
                     service.rootInActiveWindow
                 }

@@ -1,6 +1,7 @@
 package com.chaomixian.vflow.core.workflow.module.system
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -268,6 +269,7 @@ class LocationRangeCheckModule : BaseModule() {
         return fineGranted || coarseGranted
     }
 
+    @SuppressLint("MissingPermission")
     private suspend fun getBestLocation(locationManager: LocationManager): Location? {
         val lastKnownLocation = selectBestLastKnownLocation(locationManager)
         if (lastKnownLocation != null && isRecent(lastKnownLocation)) {
@@ -317,6 +319,7 @@ class LocationRangeCheckModule : BaseModule() {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun selectBestLastKnownLocation(locationManager: LocationManager): Location? {
         val lastKnownLocations = LAST_KNOWN_PROVIDER_PRIORITY.mapNotNull { provider ->
             runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()

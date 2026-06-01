@@ -21,7 +21,7 @@
             android:layout_height="32dp"
             android:src="@drawable/ic_shortcut_play"
             android:scaleType="centerInside"
-            android:tint="?attr/colorOnSurface"
+            app:tint="?attr/colorOnSurface"
             app:tintMode="src_in" />
 
     </LinearLayout>

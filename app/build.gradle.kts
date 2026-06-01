@@ -152,6 +152,12 @@ android {
             )
         }
     }
+
+    lint {
+        // Existing Compose screens often use LocalContext for both resources and side effects.
+        // Keep this as a warning so runtime-risk checks still fail the build.
+        warning += "LocalContextGetResourceValueCall"
+    }
 }
 
 dependencies {

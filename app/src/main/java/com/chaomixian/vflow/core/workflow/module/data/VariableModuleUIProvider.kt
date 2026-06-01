@@ -558,6 +558,7 @@ class VariableModuleUIProvider(
         }
 
         pickerButton.isVisible = onStartActivityForResult != null
+        var richTextView: RichTextView? = null
         pickerButton.setOnClickListener {
             val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                 type = "*/*"
@@ -570,7 +571,7 @@ class VariableModuleUIProvider(
                 if (resultCode == Activity.RESULT_OK && uri != null) {
                     StableFilePathResolver.persistReadPermissionIfPossible(context, uri, data)
                     val value = StableFilePathResolver.resolveFilePathOrUri(context, uri)
-                    row.findViewById<RichTextView>(R.id.rich_text_view)?.setRichText(value, holder.allSteps ?: emptyList())
+                    richTextView?.setRichText(value, holder.allSteps ?: emptyList())
                     onParametersChanged()
                 }
             }
@@ -578,10 +579,10 @@ class VariableModuleUIProvider(
 
         valueContainer.removeAllViews()
         val richEditorLayout = LayoutInflater.from(context).inflate(R.layout.rich_text_editor, valueContainer, false)
-        val richTextView = richEditorLayout.findViewById<RichTextView>(R.id.rich_text_view)
-        richTextView.setRichText(currentValue?.toString() ?: "", holder.allSteps ?: emptyList())
-        richTextView.hint = context.getString(R.string.param_vflow_data_file_operation_file_path_name)
-        richTextView.tag = "value"
+        richTextView = richEditorLayout.findViewById<RichTextView>(R.id.rich_text_view)
+        richTextView?.setRichText(currentValue?.toString() ?: "", holder.allSteps ?: emptyList())
+        richTextView?.hint = context.getString(R.string.param_vflow_data_file_operation_file_path_name)
+        richTextView?.tag = "value"
         valueContainer.addView(richEditorLayout)
 
         return row

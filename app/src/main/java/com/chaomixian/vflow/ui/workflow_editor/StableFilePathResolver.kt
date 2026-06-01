@@ -1,5 +1,6 @@
 package com.chaomixian.vflow.ui.workflow_editor
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -26,11 +27,10 @@ object StableFilePathResolver {
         return resolveFilePath(context, uri) ?: uri.toString()
     }
 
+    @SuppressLint("WrongConstant")
     fun persistReadPermissionIfPossible(context: Context, uri: Uri, data: Intent?) {
         val flags = data?.flags ?: return
-        val permissionFlags = flags and (
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        )
+        val permissionFlags = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
         if (permissionFlags == 0) return
 
         runCatching {

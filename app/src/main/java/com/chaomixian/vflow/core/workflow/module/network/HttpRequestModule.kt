@@ -269,7 +269,7 @@ class HttpRequestModule : BaseModule() {
                 val responseBody = response.body?.string() ?: ""
                 val responseHeaders = response.headers.toMultimap().mapValues { it.value.joinToString(", ") }
 
-                onProgress(ProgressUpdate(String.format(appContext.getString(R.string.msg_vflow_network_http_request_received), statusCode)))
+                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_http_request_received, statusCode)))
 
                 ExecutionResult.Success(mapOf(
                     "response_body" to VString(responseBody),

@@ -131,7 +131,7 @@ class KeyTesterActivity : ComponentActivity() {
                     keyEvents.add(0, event)
                     // 限制列表长度，避免内存问题
                     if (keyEvents.size > 100) {
-                        keyEvents.removeLast()
+                        keyEvents.removeAt(keyEvents.lastIndex)
                     }
                 }
                 onDispose {

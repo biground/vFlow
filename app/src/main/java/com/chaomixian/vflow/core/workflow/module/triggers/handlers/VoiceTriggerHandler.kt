@@ -1,8 +1,12 @@
 package com.chaomixian.vflow.core.workflow.module.triggers.handlers
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
+import androidx.core.content.ContextCompat
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
 import com.chaomixian.vflow.core.workflow.module.triggers.VoiceTriggerData
@@ -85,6 +89,10 @@ class VoiceTriggerHandler : BaseTriggerHandler() {
             DebugLogger.w(TAG, "Voice trigger model is not installed, skip listening")
             return
         }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            DebugLogger.w(TAG, "Microphone permission is not granted, skip voice trigger listening")
+            return
+        }
 
         listeningJob = triggerScope.launch {
             while (isActive) {
@@ -98,6 +106,7 @@ class VoiceTriggerHandler : BaseTriggerHandler() {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private suspend fun runListeningLoop(
         context: Context,
         modelManager: VoiceTriggerModelManager,

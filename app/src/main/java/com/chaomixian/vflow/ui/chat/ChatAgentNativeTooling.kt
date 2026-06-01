@@ -1010,7 +1010,11 @@ internal class ChatAgentNativeToolExecutor(
         val service = ServiceStateBus.getAccessibilityService()
             ?: throw IllegalStateException("Accessibility service is not running.")
         return if (displayId > 0) {
-            service.windows.firstOrNull { it.displayId == displayId }?.root
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                service.windows.firstOrNull { it.displayId == displayId }?.root
+            } else {
+                null
+            }
                 ?: throw IllegalStateException("No accessibility window is available on display $displayId.")
         } else {
             service.rootInActiveWindow
@@ -1569,7 +1573,8 @@ internal class ChatAgentNativeToolExecutor(
         val service = ServiceStateBus.getAccessibilityService()
         val root = when {
             service == null -> null
-            displayId > 0 -> service.windows.firstOrNull { it.displayId == displayId }?.root
+            displayId > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> service.windows.firstOrNull { it.displayId == displayId }?.root
+            displayId > 0 -> null
             else -> service.rootInActiveWindow
         }
         val liveNode = root?.let { findBestLiveNodeForElement(it, element) }

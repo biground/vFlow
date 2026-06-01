@@ -214,6 +214,7 @@ data class VScreenElement(
         /**
          * Parcelable.Creator 实现
          */
+        @JvmField
         val CREATOR: android.os.Parcelable.Creator<VScreenElement> = object : android.os.Parcelable.Creator<VScreenElement> {
             override fun createFromParcel(parcel: android.os.Parcel): VScreenElement {
                 val left = parcel.readInt()

@@ -1,9 +1,12 @@
 package com.chaomixian.vflow.speech
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import androidx.core.content.ContextCompat
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.k2fsa.sherpa.ncnn.ModelConfig
 import com.k2fsa.sherpa.ncnn.RecognizerConfig
@@ -78,6 +81,9 @@ class SherpaNcnnStreamingRecognizer(context: Context) {
         val activeRecognizer = recognizer ?: throw IllegalStateException("Sherpa recognizer is not prepared")
         if (recordingJob?.isActive == true) {
             return false
+        }
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            throw IllegalStateException("Microphone permission is not granted")
         }
 
         latestText = ""

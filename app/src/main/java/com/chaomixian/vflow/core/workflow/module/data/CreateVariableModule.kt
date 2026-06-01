@@ -168,14 +168,14 @@ class CreateVariableModule : BaseModule() {
             return if (name.isNullOrBlank()) {
                 PillUtil.buildSpannable(
                     context,
-                    context.getString(R.string.summary_vflow_data_create_anon, typeLabel, ""),
+                    context.getString(R.string.summary_vflow_data_create_anon, typeLabel),
                     PillUtil.richTextPreview(rawText)
                 )
             } else {
                 val namePill = PillUtil.Pill(buildVariableReferenceForDisplay(name), "variableName")
                 PillUtil.buildSpannable(
                     context,
-                    context.getString(R.string.summary_vflow_data_create_variable, "", typeLabel),
+                    context.getString(R.string.summary_vflow_data_create_variable),
                     namePill,
                     PillUtil.richTextPreview(rawText)
                 )
@@ -191,20 +191,20 @@ class CreateVariableModule : BaseModule() {
         // 其他情况（简单文本、数字、布尔、或直接引用变量的字典/列表），摘要中显示完整值
         val valuePill = PillUtil.createPillFromParam(value, getInputs().find { it.id == "value" })
         return if (name.isNullOrBlank()) {
-            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_anon, typeLabel, ""), valuePill)
+            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_anon, typeLabel), valuePill)
         } else {
             val namePill = PillUtil.Pill(buildVariableReferenceForDisplay(name), "variableName")
-            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_variable, "", typeLabel), namePill, context.getString(R.string.summary_vflow_data_create_value_separator), valuePill)
+            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_variable), namePill, context.getString(R.string.summary_vflow_data_create_value_separator), valuePill)
         }
     }
 
     private fun buildSimpleSummary(context: Context, name: String?, type: String): CharSequence {
         val typeLabel = getTypeLabel(context, type)
         return if (name.isNullOrBlank()) {
-            context.getString(R.string.summary_vflow_data_create_anon, typeLabel, "")
+            context.getString(R.string.summary_vflow_data_create_anon, typeLabel)
         } else {
             val namePill = PillUtil.Pill(buildVariableReferenceForDisplay(name), "variableName")
-            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_variable, "", typeLabel), namePill)
+            PillUtil.buildSpannable(context, context.getString(R.string.summary_vflow_data_create_variable), namePill)
         }
     }
 

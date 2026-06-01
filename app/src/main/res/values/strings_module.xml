@@ -1342,7 +1342,7 @@
     <string name="error_vflow_network_http_request_execution_failed">执行失败</string>
     <string name="error_vflow_network_http_request_unknown_error">发生未知错误</string>
     <string name="msg_vflow_network_http_request_sending" formatted="false">正在发送 %s 请求到 %s</string>
-    <string name="msg_vflow_network_http_request_received">收到响应，状态码: %s</string>
+    <string name="msg_vflow_network_http_request_received">收到响应，状态码: %d</string>
     <string name="option_vflow_network_http_request_body_none">无</string>
     <string name="option_vflow_network_http_request_body_json">JSON</string>
     <string name="option_vflow_network_http_request_body_form">表单</string>
@@ -1839,7 +1839,7 @@
     <string name="output_vflow_file_adjust_image_image_name">处理后的图像</string>
     <string name="summary_vflow_file_adjust_image_no_adjust"> (无调整)</string>
     <string name="summary_vflow_file_adjust_image_prefix">调整图像 </string>
-    <string name="summary_vflow_file_adjust_image_with"> 使用： </string>
+    <string name="summary_vflow_file_adjust_image_with"> 使用：%s</string>
     <string name="summary_vflow_file_adjust_image_none">无调整</string>
     <string name="error_vflow_file_adjust_image_exception">发生未知错误</string>
     <string name="error_vflow_file_adjust_image_load_failed">无法从URI加载位图：%s</string>
@@ -2192,8 +2192,8 @@
     <string name="param_vflow_system_invoke_uri_name">链接/数据</string>
     <string name="output_vflow_system_invoke_success_name">成功</string>
     <string name="summary_vflow_system_invoke_open_link">打开链接</string>
-    <string name="summary_vflow_system_invoke_app">启动应用</string>
-    <string name="summary_vflow_system_invoke_start">启动</string>
+    <string name="summary_vflow_system_invoke_app">启动应用 %s</string>
+    <string name="summary_vflow_system_invoke_start">启动 %s</string>
     <string name="summary_vflow_system_invoke_broadcast">发送广播</string>
     <string name="summary_vflow_system_invoke_send_broadcast">向</string>
     <string name="summary_vflow_system_invoke_service">服务</string>
@@ -2579,7 +2579,7 @@
     <string name="output_vflow_core_capture_screen_image_name">截图图片</string>
     <string name="output_vflow_core_capture_screen_width_name">图像宽度</string>
     <string name="output_vflow_core_capture_screen_height_name">图像高度</string>
-    <string name="summary_vflow_core_capture_screen">截屏 </string>
+    <string name="summary_vflow_core_capture_screen">截屏 %s</string>
     <string name="summary_vflow_core_capture_screen_suffix">截屏</string>
     <string name="error_vflow_core_capture_screen_failed">截屏失败</string>
     <string name="msg_vflow_core_capture_screen_capturing">正在截屏...</string>
@@ -2754,7 +2754,7 @@
     <string name="output_vflow_core_touch_replay_success_name">是否成功</string>
     <string name="summary_vflow_core_touch_replay_error">触摸回放 (数据错误)</string>
     <string name="summary_vflow_core_touch_replay_not_recorded">触摸回放 (未录制)</string>
-    <string name="summary_vflow_core_touch_replay_with_data" formatted="false">回放 %d 个触摸事件，速度 %.1f 倍</string>
+    <string name="summary_vflow_core_touch_replay_with_data">回放 %1$d 个触摸事件，速度 %2$.1f 倍</string>
     <string name="error_vflow_core_touch_replay_corrupted">录制数据已损坏</string>
     <string name="error_vflow_core_touch_replay_data_error">数据错误</string>
     <string name="error_vflow_core_touch_replay_execution_failed">触摸回放执行失败</string>
@@ -2766,11 +2766,11 @@
     <string name="msg_vflow_core_touch_replay_completed">回放完成</string>
     <string name="msg_vflow_core_touch_replay_replaying">正在回放 %d 个触摸事件...</string>
     <string name="ui_vflow_core_touch_replay_not_recorded">未录制</string>
-    <string name="ui_vflow_core_touch_replay_recorded">已录制 %d 个事件</string>
+    <string name="ui_vflow_core_touch_replay_recorded">已录制 %1$d 个事件，时长 %2$d 秒，屏幕 %3$d×%4$d</string>
     <string name="toast_vflow_core_touch_replay_permission">需要悬浮窗权限才能录制触摸操作</string>
-    <string name="toast_vflow_core_touch_replay_completed">触摸操作录制完成</string>
+    <string name="toast_vflow_core_touch_replay_completed">触摸操作录制完成：%d 个事件</string>
     <string name="toast_vflow_core_touch_replay_cancelled">已取消录制</string>
-    <string name="toast_vflow_core_touch_replay_failed">触摸操作录制失败</string>
+    <string name="toast_vflow_core_touch_replay_failed">触摸操作录制失败：%s</string>
 
     <!-- vflow.core.wake_screen -->
     <string name="module_vflow_core_wake_screen_name">唤醒屏幕</string>
@@ -3299,7 +3299,7 @@
     <string name="param_vflow_core_duration">持续时间-毫秒</string>
     <string name="summary_vflow_data_create_anon">创建匿名 %s</string>
     <string name="summary_vflow_data_create_anon_suffix"> (%s)</string>
-    <string name="summary_vflow_data_create_variable">创建变量</string>
+    <string name="summary_vflow_data_create_variable">创建变量 </string>
     <string name="summary_vflow_data_create_variable_suffix">创建变量</string>
     <string name="summary_vflow_data_create_value_separator">=</string>
     <string name="summary_vflow_data_get_variable">读取变量 </string>
@@ -3333,7 +3333,7 @@
     <string name="msg_vflow_ui_activity_init">正在初始化活动...</string>
     <string name="error_vflow_ui_session_missing">会话丢失</string>
     <string name="msg_vflow_ui_activity_wait">等待事件...</string>
-    <string name="msg_vflow_ui_activity_event">收到事件: %s</string>
+    <string name="msg_vflow_ui_activity_event">收到事件：%1$s（%2$s）</string>
     <string name="error_vflow_ui_empty_list">列表为空</string>
     <string name="msg_vflow_ui_activity_starting">正在启动活动...</string>
     <string name="msg_vflow_ui_activity_started">活动已启动</string>
@@ -3358,11 +3358,11 @@
     <string name="param_vflow_ui_text_size">文字大小</string>
     <string name="param_vflow_ui_background">背景色</string>
     <string name="summary_vflow_ui_update">更新组件</string>
-    <string name="error_vflow_ui_component_not_found">组件未找到</string>
+    <string name="error_vflow_ui_component_not_found">组件未找到：%s</string>
     <string name="summary_vflow_ui_get_value">获取值</string>
     <string name="summary_vflow_ui_exit">退出UI</string>
     <string name="error_vflow_ui_empty_target_id">目标ID为空</string>
-    <string name="msg_vflow_ui_component_registered">组件已注册</string>
+    <string name="msg_vflow_ui_component_registered">组件已注册：%s</string>
     <string name="error_vflow_ui_wrong_position">位置错误</string>
     <string name="param_vflow_ui_key_event_source">按键事件源</string>
     <string name="param_vflow_ui_button_text">按钮文本</string>

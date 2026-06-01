@@ -14,7 +14,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.app.usage.UsageStatsManager
 import android.os.Build
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.annotation.RequiresApi
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.module.ExecutionResult
 import com.chaomixian.vflow.core.types.VObjectFactory
@@ -145,13 +144,16 @@ object AgentUtils {
      * 增加了严格的可见性过滤，防止 AI 看到屏幕外或被遮挡的内容。
      * 增加 displayId 参数以支持多屏幕。
      */
-    @RequiresApi(Build.VERSION_CODES.R)
     fun dumpHierarchy(context: Context, displayId: Int = 0): String {
         val service = ServiceStateBus.getAccessibilityService()
 
         // 尝试根据 displayId 获取对应的根节点
         val root = if (displayId > 0) {
-            service?.windows?.find { it.displayId == displayId }?.root
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                service?.windows?.find { it.displayId == displayId }?.root
+            } else {
+                return "UI Hierarchy unavailable: multi-display accessibility requires Android 11+"
+            }
         } else {
             service?.rootInActiveWindow
         }
@@ -330,7 +332,6 @@ object AgentUtils {
      * 1. 优先使用 Shell (dumpsys window) 获取精确的 Activity 名。
      * 2. 如果失败，回退到 AccessibilityService 获取包名。
      */
-    @RequiresApi(Build.VERSION_CODES.R)
     suspend fun getCurrentUIInfo(context: Context, displayId: Int = 0): String {
         // 尝试 Shell (Shizuku / Root) 获取 Activity
         if (ShellManager.isShizukuActive(context) || ShellManager.isRootAvailable()) {
@@ -364,7 +365,15 @@ object AgentUtils {
         // 尝试无障碍服务 (仅获取包名)
         val service = ServiceStateBus.getAccessibilityService()
         if (service != null) {
-            val root = if(displayId > 0) service.windows.find { it.displayId == displayId }?.root else service.rootInActiveWindow
+            val root = if (displayId > 0) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    service.windows.find { it.displayId == displayId }?.root
+                } else {
+                    null
+                }
+            } else {
+                service.rootInActiveWindow
+            }
             if (root != null) {
                 val pkg = root.packageName?.toString()
                 if (!pkg.isNullOrBlank()) {
@@ -382,6 +391,10 @@ object AgentUtils {
      */
     suspend fun killTopAppOnDisplay(context: Context, displayId: Int) {
         if (displayId <= 0) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            DebugLogger.w(TAG, "清理虚拟屏幕需要 Android 11+: displayId=$displayId")
+            return
+        }
 
         DebugLogger.i(TAG, "正在清理虚拟屏幕 (ID: $displayId) 的应用...")
         val foundPackages = mutableSetOf<String>()

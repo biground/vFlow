@@ -218,6 +218,7 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
             // 如果 1024 导致崩溃（极少见），可以尝试只用 1 | 64。
             val flags = 1 or 64 or 1024
 
+            @SuppressLint("WrongConstant")
             val virtualDisplay = displayManager.createVirtualDisplay(
                 "vFlow-Headless",
                 width,

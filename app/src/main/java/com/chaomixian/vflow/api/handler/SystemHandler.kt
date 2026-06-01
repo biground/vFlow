@@ -67,7 +67,7 @@ class SystemHandler(
             device = DeviceInfo(
                 brand = android.os.Build.BRAND,
                 model = android.os.Build.MODEL,
-                androidVersion = android.os.Build.VERSION.RELEASE_OR_CODENAME,
+                androidVersion = android.os.Build.VERSION.RELEASE,
                 apiLevel = android.os.Build.VERSION.SDK_INT
             ),
             permissions = listOf(
