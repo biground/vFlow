@@ -256,7 +256,6 @@
     <string name="picker_select_trigger">Select a trigger</string>
     <string name="picker_select_constraint">Select a constraint</string>
     <string name="picker_select_action">Select an action</string>
-    <string name="picker_select_constraint">Select a constraint</string>
     <string name="picker_select_date">Select Date</string>
     <string name="picker_select_time">Select Time</string>
     <string name="picker_select_datetime">Select Date and Time</string>
@@ -1085,14 +1084,6 @@
     <string name="desc_restore_block_action">Restore Missing Block Steps</string>
     <string name="desc_execute_from_here_action">Run From Here</string>
     <string name="insert_below">Insert Below</string>
-    <string name="trigger_constraints_title">Trigger Constraints</string>
-    <string name="trigger_constraints_empty">No constraints added</string>
-    <string name="trigger_constraints_count">%1$d constraints added</string>
-    <string name="trigger_constraints_summary_count">%1$d constraints</string>
-    <string name="trigger_constraints_add">Add constraint</string>
-    <string name="trigger_constraints_delete_title">Delete constraint</string>
-    <string name="trigger_constraints_delete_message">Delete “%1$s”?</string>
-    <string name="trigger_constraints_disabled_suffix">Disabled</string>
     <string name="desc_select_device">Select Device</string>
     <string name="label_trigger_condition">Trigger Condition</string>
     <string name="hint_package_name">App Package (Optional)</string>
