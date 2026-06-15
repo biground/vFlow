@@ -1,5 +1,6 @@
 package com.chaomixian.vflow.core.workflow.module.triggers
 
+import com.chaomixian.vflow.core.module.PickerType
 import com.chaomixian.vflow.core.module.ParameterType
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import org.junit.Assert.assertEquals
@@ -17,6 +18,15 @@ class GlobalVariableTriggerModuleTest {
         assertEquals(ParameterType.STRING, input.staticType)
         assertEquals("", input.defaultValue)
         assertEquals(false, input.acceptsMagicVariable)
+    }
+
+    @Test
+    fun `variable name input opens global variable picker`() {
+        val input = module
+            .getInputs()
+            .single { it.id == "variable_name" }
+
+        assertEquals(PickerType.GLOBAL_VARIABLE, input.pickerType)
     }
 
     @Test
