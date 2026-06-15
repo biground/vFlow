@@ -35,7 +35,12 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
     var onActionSelected: ((ActionModule) -> Unit)? = null
     var onPasteClipboardClicked: (() -> Unit)? = null
 
-    private companion object {
+    companion object {
+        const val ARG_PICKER_MODE = "picker_mode"
+        const val MODE_ACTION = "action"
+        const val MODE_TRIGGER = "trigger"
+        const val MODE_CONSTRAINT = "constraint"
+
         private val FEATURED_MODULE_IDS = listOf(
             "vflow.data.quick_view",
             "vflow.interaction.screen_operation",
@@ -46,13 +51,6 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
             "vflow.shizuku.shell_command",
             "vflow.integration.flclash"
         )
-    }
-
-    companion object {
-        const val ARG_PICKER_MODE = "picker_mode"
-        const val MODE_ACTION = "action"
-        const val MODE_TRIGGER = "trigger"
-        const val MODE_CONSTRAINT = "constraint"
     }
 
     private lateinit var recyclerView: RecyclerView

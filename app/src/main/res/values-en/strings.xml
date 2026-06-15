@@ -249,6 +249,7 @@
     <string name="picker_select_date">Select Date</string>
     <string name="picker_select_time">Select Time</string>
     <string name="picker_select_datetime">Select Date and Time</string>
+    <string name="picker_select_global_variable">Select Global Variable</string>
 
     <string name="magic_variable_connected">Variable connected</string>
 
