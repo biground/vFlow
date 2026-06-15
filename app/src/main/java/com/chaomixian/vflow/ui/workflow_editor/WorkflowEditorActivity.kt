@@ -962,17 +962,11 @@ class WorkflowEditorActivity : BaseActivity() {
         editor.onSave = { newStepData ->
             pushUndoSnapshot()
             if (position != -1) {
-                if (focusedInputId != null) {
-                    val updatedParams = triggerSteps[position].parameters.toMutableMap()
-                    updatedParams.putAll(newStepData.parameters)
-                    triggerSteps[position] = triggerSteps[position]
-                        .copy(parameters = updatedParams)
-                        .withConstraints(newStepData.constraints)
-                } else {
-                    triggerSteps[position] = triggerSteps[position]
-                        .copy(parameters = newStepData.parameters)
-                        .withConstraints(newStepData.constraints)
-                }
+                triggerSteps[position] = TriggerStepEditApplier.applyEdit(
+                    currentStep = triggerSteps[position],
+                    savedStep = newStepData,
+                    focusedInputId = focusedInputId
+                )
             } else {
                 val stepsToAdd = module.createSteps()
                 val configuredFirstStep = stepsToAdd.first()
