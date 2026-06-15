@@ -137,6 +137,7 @@ object BackgroundServiceNotificationPreferences {
                     segment,
                     globalVariables
                 )
+                is TemplateSegment.Script -> segment.rawExpression
             }
         }
     }
