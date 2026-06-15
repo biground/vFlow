@@ -47,6 +47,7 @@ class ActionStepAdapter(
     private val onStepSelectionClick: (Int) -> Unit = {},
     private val onAddTriggerClick: () -> Unit = {},
     private val onEditTriggerClick: (position: Int, inputId: String?) -> Unit = { _, _ -> },
+    private val onTestTriggerClick: (position: Int) -> Unit = {},
     private val onDeleteTriggerClick: (position: Int) -> Unit = {},
     private val onEditClick: (position: Int, inputId: String?) -> Unit,
     private val onDeleteClick: (position: Int) -> Unit,
@@ -157,6 +158,7 @@ class ActionStepAdapter(
         val categoryColorBar: View = cardView.findViewById(R.id.category_color_bar)
         val stepCardView: MaterialCardView = cardView.findViewById(R.id.step_card_view)
         val actionContainer: LinearLayout = cardView.findViewById(R.id.layout_step_actions)
+        val testTriggerButton: ImageButton = cardView.findViewById(R.id.button_test_trigger)
         val deleteButton: ImageButton = cardView.findViewById(R.id.button_delete_action)
         val moreButton: ImageButton = cardView.findViewById(R.id.button_more_action)
 
@@ -252,6 +254,9 @@ class ActionStepAdapter(
             contentContainer.addView(customPreview)
         }
 
+        testTriggerButton.visibility = if (!selectionModeEnabled && !isActionStep) View.VISIBLE else View.GONE
+        testTriggerButton.setOnClickListener { onTestTriggerClick(actualPosition) }
+
         deleteButton.visibility = if (selectionModeEnabled) View.GONE else if (isActionStep && isDeletable) View.GONE else if (isDeletable) View.VISIBLE else View.GONE
         deleteButton.setOnClickListener { onDelete?.invoke() }
 
@@ -260,7 +265,7 @@ class ActionStepAdapter(
             moreButton.visibility = View.VISIBLE
             deleteButton.visibility = View.GONE
         } else {
-            actionContainer.visibility = if (selectionModeEnabled) View.GONE else if (isDeletable) View.VISIBLE else View.GONE
+            actionContainer.visibility = if (selectionModeEnabled) View.GONE else View.VISIBLE
             moreButton.visibility = View.GONE
         }
 

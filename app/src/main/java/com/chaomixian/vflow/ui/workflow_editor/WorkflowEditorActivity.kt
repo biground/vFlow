@@ -43,11 +43,13 @@ import com.chaomixian.vflow.core.module.*
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.parser.NamedVariableReferenceRewriter
 import com.chaomixian.vflow.core.types.parser.VariablePathParser
+import com.chaomixian.vflow.core.workflow.TriggerExecutionCoordinator
 import com.chaomixian.vflow.core.workflow.WorkflowEnumMigration
 import com.chaomixian.vflow.core.workflow.WorkflowJumpReferenceUpdater
 import com.chaomixian.vflow.core.workflow.WorkflowManager
 import com.chaomixian.vflow.core.workflow.WorkflowVisuals
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import com.chaomixian.vflow.core.workflow.model.TriggerSpec
 import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.chaomixian.vflow.core.workflow.module.data.CreateVariableModule
 import com.chaomixian.vflow.core.workflow.module.logic.FOREACH_PAIRING_ID
@@ -70,6 +72,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.*
 
 /**
@@ -1181,6 +1186,9 @@ class WorkflowEditorActivity : BaseActivity() {
                 val module = ModuleRegistry.getModule(step.moduleId) ?: return@ActionStepAdapter
                 showTriggerEditor(module, step, position, inputId)
             },
+            onTestTriggerClick = { position ->
+                testTriggerFromEditor(position)
+            },
             onDeleteTriggerClick = { position ->
                 val step = triggerSteps[position]
                 ModuleRegistry.getModule(step.moduleId)?.let { module ->
@@ -1263,6 +1271,35 @@ class WorkflowEditorActivity : BaseActivity() {
 
         // 滚动到新复制的位置
         recyclerView.smoothScrollToPosition(insertPosition)
+    }
+
+    private fun testTriggerFromEditor(position: Int) {
+        if (position !in triggerSteps.indices) return
+        if (executionTracker.isCurrentWorkflowExecuting()) {
+            return
+        }
+
+        val workflowToExecute = buildWorkflowForExecution() ?: return
+        val triggerStep = workflowToExecute.triggers.getOrNull(position) ?: return
+        executionTracker.beginExecutionTracking(workflowToExecute.id)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val started = TriggerExecutionCoordinator.executeTriggerTest(
+                context = this@WorkflowEditorActivity,
+                trigger = TriggerSpec(workflowToExecute, triggerStep)
+            )
+            withContext(Dispatchers.Main) {
+                if (!started) {
+                    executionTracker.syncExecutionUiForWorkflow(workflowToExecute)
+                }
+                toast(
+                    if (started) {
+                        getString(R.string.editor_toast_trigger_test_started)
+                    } else {
+                        getString(R.string.editor_toast_trigger_test_blocked)
+                    }
+                )
+            }
+        }
     }
 
     private fun toggleStepEnabled(position: Int) {

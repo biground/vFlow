@@ -8,6 +8,7 @@ import com.chaomixian.vflow.core.logging.LogEntry
 import com.chaomixian.vflow.core.logging.LogManager
 import com.chaomixian.vflow.core.logging.LogMessageKey
 import com.chaomixian.vflow.core.logging.LogStatus
+import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
 import com.chaomixian.vflow.core.workflow.constraints.ConstraintEvaluationContext
@@ -85,6 +86,72 @@ object TriggerExecutionCoordinator {
         return true
     }
 
+    suspend fun executeTriggerTest(
+        context: Context,
+        trigger: TriggerSpec
+    ): Boolean {
+        val appContext = context.applicationContext
+        val triggerName = ModuleRegistry.getModule(trigger.type)
+            ?.metadata
+            ?.getLocalizedName(appContext)
+            ?: trigger.type
+
+        addTriggerTestLog(
+            trigger = trigger,
+            status = LogStatus.SUCCESS,
+            message = TriggerTestLogMessages.started(triggerName)
+        )
+
+        val remainingPermissions = recoverMissingPermissions(appContext, trigger.workflow)
+        if (remainingPermissions.isNotEmpty()) {
+            val permissionNames = remainingPermissions.joinToString("、") {
+                it.getLocalizedName(appContext)
+            }
+            addTriggerTestLog(
+                trigger = trigger,
+                status = LogStatus.CANCELLED,
+                message = TriggerTestLogMessages.permissionsFailed(permissionNames)
+            )
+            return false
+        }
+        addTriggerTestLog(
+            trigger = trigger,
+            status = LogStatus.SUCCESS,
+            message = TriggerTestLogMessages.permissionsPassed()
+        )
+
+        val constraintResult = TriggerConstraintEvaluator.evaluate(
+            context = ConstraintEvaluationContext.from(appContext),
+            trigger = trigger.step
+        )
+        if (!constraintResult.allowed) {
+            val reason = constraintResult.reason ?: "约束不满足"
+            addTriggerTestLog(
+                trigger = trigger,
+                status = LogStatus.CANCELLED,
+                message = TriggerTestLogMessages.constraintsBlocked(reason)
+            )
+            return false
+        }
+        addTriggerTestLog(
+            trigger = trigger,
+            status = LogStatus.SUCCESS,
+            message = TriggerTestLogMessages.constraintsPassed()
+        )
+        addTriggerTestLog(
+            trigger = trigger,
+            status = LogStatus.SUCCESS,
+            message = TriggerTestLogMessages.workflowStarting()
+        )
+
+        WorkflowExecutor.execute(
+            workflow = trigger.workflow,
+            context = appContext,
+            triggerStepId = trigger.stepId
+        )
+        return true
+    }
+
     private suspend fun recoverPermissionsIfPossible(
         context: Context,
         missingPermissions: List<Permission>
@@ -102,5 +169,21 @@ object TriggerExecutionCoordinator {
         }
 
         return missingPermissions.filterNot { PermissionManager.isGranted(context, it) }
+    }
+
+    private fun addTriggerTestLog(
+        trigger: TriggerSpec,
+        status: LogStatus,
+        message: String
+    ) {
+        LogManager.addLog(
+            LogEntry(
+                workflowId = trigger.workflowId,
+                workflowName = trigger.workflowName,
+                timestamp = System.currentTimeMillis(),
+                status = status,
+                message = message
+            )
+        )
     }
 }
