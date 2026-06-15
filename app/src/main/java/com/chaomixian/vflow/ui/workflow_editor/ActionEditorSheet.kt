@@ -17,6 +17,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.module.*
+import com.chaomixian.vflow.core.workflow.GlobalVariableStore
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.common.ModuleDetailDialog
@@ -133,7 +134,34 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
     }
 
     private fun dispatchPickerRequest(inputDefinition: InputDefinition) {
+        if (inputDefinition.pickerType == PickerType.GLOBAL_VARIABLE) {
+            showGlobalVariablePicker(inputDefinition)
+            return
+        }
         onPickerRequested?.invoke(inputDefinition)
+    }
+
+    private fun showGlobalVariablePicker(inputDefinition: InputDefinition) {
+        readParametersFromUi()
+        val items = GlobalVariablePickerItems.fromVariables(GlobalVariableStore.getAll(requireContext()))
+        if (items.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.global_variable_config_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.picker_select_global_variable)
+            .setItems(items.map { it.label }.toTypedArray()) { _, which ->
+                val selected = items.getOrNull(which) ?: return@setItems
+                applyParameterUpdate(
+                    inputId = inputDefinition.id,
+                    updatedValue = selected.selectedValue,
+                    readUiFirst = true,
+                    rebuildMode = RebuildMode.IMMEDIATE
+                )
+            }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
     }
 
     /** 创建视图并构建UI。 */

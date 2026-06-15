@@ -85,4 +85,12 @@ class BuiltInConstraintModulesTest {
 
         assertTrue(module.evaluateConstraint(context, step).allowed)
     }
+
+    @Test
+    fun `global variable constraint variable name uses global variable picker`() {
+        val module = GlobalVariableConstraintModule()
+        val variableNameInput = module.getInputs().first { it.id == "variable_name" }
+
+        assertTrue(variableNameInput.pickerType.name == "GLOBAL_VARIABLE")
+    }
 }
