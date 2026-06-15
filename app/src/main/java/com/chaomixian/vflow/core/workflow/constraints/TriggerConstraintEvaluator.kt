@@ -9,7 +9,19 @@ object TriggerConstraintEvaluator {
         trigger: ActionStep,
         allowedCosts: Set<ConstraintCost> = ConstraintCost.entries.toSet()
     ): TriggerConstraintEvaluationResult {
-        trigger.constraints.forEach { constraintStep ->
+        return evaluateConstraints(
+            context = context,
+            constraints = trigger.constraints,
+            allowedCosts = allowedCosts
+        )
+    }
+
+    suspend fun evaluateConstraints(
+        context: ConstraintEvaluationContext,
+        constraints: List<ActionStep>,
+        allowedCosts: Set<ConstraintCost> = ConstraintCost.entries.toSet()
+    ): TriggerConstraintEvaluationResult {
+        constraints.forEach { constraintStep ->
             if (constraintStep.isDisabled) return@forEach
 
             val module = ModuleRegistry.getModule(constraintStep.moduleId) as? ConstraintModule
