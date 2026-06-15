@@ -476,6 +476,8 @@
     <!-- Workflow Editor -->
     <string name="editor_toast_execution_start">开始执行：%s</string>
     <string name="editor_toast_workflow_name_empty">工作流名称不能为空</string>
+    <string name="editor_toast_trigger_test_started">测试触发已通过，开始执行工作流</string>
+    <string name="editor_toast_trigger_test_blocked">测试触发未通过，请查看最近日志</string>
     <string name="editor_toast_ui_inspector_started">UI 检查器已开启，拖动图标选择控件</string>
     <string name="editor_toast_click_module_inserted">已插入点击模块：%1$s</string>
     <string name="editor_toast_click_module_insert_failed">插入点击模块失败</string>
@@ -1082,6 +1084,7 @@
     <string name="desc_disable_action">禁用动作</string>
     <string name="desc_enable_action">启用动作</string>
     <string name="desc_more_action">更多操作</string>
+    <string name="desc_test_trigger">测试触发器</string>
     <string name="desc_restore_block_action">恢复缺失块步骤</string>
     <string name="desc_execute_from_here_action">从当前位置开始执行</string>
     <string name="insert_below">在下方插入</string>

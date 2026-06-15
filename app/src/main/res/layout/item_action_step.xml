@@ -77,6 +77,18 @@
                 android:paddingEnd="0dp">
 
                 <ImageButton
+                    android:id="@+id/button_test_trigger"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/desc_test_trigger"
+                    android:src="@drawable/rounded_play_arrow_24"
+                    android:visibility="gone"
+                    app:tint="?attr/colorPrimary"
+                    tools:visibility="visible" />
+
+                <ImageButton
                     android:id="@+id/button_delete_action"
                     android:layout_width="40dp"
                     android:layout_height="40dp"

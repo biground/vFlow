@@ -476,6 +476,8 @@
     <!-- Workflow Editor -->
     <string name="editor_toast_execution_start">Starting execution: %s</string>
     <string name="editor_toast_workflow_name_empty">Workflow name cannot be empty</string>
+    <string name="editor_toast_trigger_test_started">Trigger test passed; workflow started</string>
+    <string name="editor_toast_trigger_test_blocked">Trigger test did not pass. Check recent logs</string>
     <string name="editor_toast_ui_inspector_started">UI Inspector started, drag icon to select controls</string>
     <string name="editor_toast_click_module_inserted">Inserted click module: %1$s</string>
     <string name="editor_toast_click_module_insert_failed">Failed to insert click module</string>
@@ -1082,6 +1084,7 @@
     <string name="desc_disable_action">Disable Action</string>
     <string name="desc_enable_action">Enable Action</string>
     <string name="desc_more_action">More Actions</string>
+    <string name="desc_test_trigger">Test Trigger</string>
     <string name="desc_restore_block_action">Restore Missing Block Steps</string>
     <string name="desc_execute_from_here_action">Run From Here</string>
     <string name="insert_below">Insert Below</string>
