@@ -202,7 +202,7 @@ class WorkflowManager(val context: Context) {
         return workflow.copy(
             triggers = normalizedContent.triggers,
             steps = normalizedContent.steps
-        )
+        ).withTriggerConstraints(workflow.triggerConstraints)
     }
 
     private fun parseWorkflowRecord(element: JsonElement): Workflow {
@@ -241,7 +241,7 @@ class WorkflowManager(val context: Context) {
             tags = record.getStringList("tags") ?: emptyList(),
             maxExecutionTime = record.getInt("maxExecutionTime"),
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(record.getString("reentryBehavior"))
-        )
+        ).withTriggerConstraints(record.getActionSteps("triggerConstraints") ?: emptyList())
     }
 
     private fun JsonElement.asJsonObjectOrNull(): JsonObject? {

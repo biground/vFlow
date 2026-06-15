@@ -55,15 +55,15 @@ object TriggerExecutionCoordinator {
             return false
         }
 
-        val constraintResult = TriggerConstraintEvaluator.evaluate(
+        val triggerFilterResult = TriggerConstraintEvaluator.evaluate(
             context = ConstraintEvaluationContext.from(appContext),
             trigger = trigger.step
         )
-        if (!constraintResult.allowed) {
-            val reason = constraintResult.reason ?: "约束不满足"
+        if (!triggerFilterResult.allowed) {
+            val reason = triggerFilterResult.reason ?: "过滤条件不满足"
             DebugLogger.i(
                 TAG,
-                "触发器已命中，但工作流 '${trigger.workflowName}' 的约束不满足: $reason"
+                "触发器已命中，但工作流 '${trigger.workflowName}' 的触发器过滤条件不满足: $reason"
             )
             LogManager.addLog(
                 LogEntry(
@@ -71,7 +71,29 @@ object TriggerExecutionCoordinator {
                     workflowName = trigger.workflowName,
                     timestamp = System.currentTimeMillis(),
                     status = LogStatus.CANCELLED,
-                    message = "触发器约束不满足：$reason"
+                    message = "触发器过滤条件不满足：$reason"
+                )
+            )
+            return false
+        }
+
+        val workflowConstraintResult = TriggerConstraintEvaluator.evaluateConstraints(
+            context = ConstraintEvaluationContext.from(appContext),
+            constraints = trigger.workflow.triggerConstraints
+        )
+        if (!workflowConstraintResult.allowed) {
+            val reason = workflowConstraintResult.reason ?: "触发约束不满足"
+            DebugLogger.i(
+                TAG,
+                "触发器已命中，但工作流 '${trigger.workflowName}' 的触发约束不满足: $reason"
+            )
+            LogManager.addLog(
+                LogEntry(
+                    workflowId = trigger.workflowId,
+                    workflowName = trigger.workflowName,
+                    timestamp = System.currentTimeMillis(),
+                    status = LogStatus.CANCELLED,
+                    message = "触发约束不满足：$reason"
                 )
             )
             return false
@@ -120,23 +142,42 @@ object TriggerExecutionCoordinator {
             message = TriggerTestLogMessages.permissionsPassed()
         )
 
-        val constraintResult = TriggerConstraintEvaluator.evaluate(
+        val triggerFilterResult = TriggerConstraintEvaluator.evaluate(
             context = ConstraintEvaluationContext.from(appContext),
             trigger = trigger.step
         )
-        if (!constraintResult.allowed) {
-            val reason = constraintResult.reason ?: "约束不满足"
+        if (!triggerFilterResult.allowed) {
+            val reason = triggerFilterResult.reason ?: "过滤条件不满足"
             addTriggerTestLog(
                 trigger = trigger,
                 status = LogStatus.CANCELLED,
-                message = TriggerTestLogMessages.constraintsBlocked(reason)
+                message = TriggerTestLogMessages.triggerFiltersBlocked(reason)
             )
             return false
         }
         addTriggerTestLog(
             trigger = trigger,
             status = LogStatus.SUCCESS,
-            message = TriggerTestLogMessages.constraintsPassed()
+            message = TriggerTestLogMessages.triggerFiltersPassed()
+        )
+
+        val workflowConstraintResult = TriggerConstraintEvaluator.evaluateConstraints(
+            context = ConstraintEvaluationContext.from(appContext),
+            constraints = trigger.workflow.triggerConstraints
+        )
+        if (!workflowConstraintResult.allowed) {
+            val reason = workflowConstraintResult.reason ?: "触发约束不满足"
+            addTriggerTestLog(
+                trigger = trigger,
+                status = LogStatus.CANCELLED,
+                message = TriggerTestLogMessages.workflowConstraintsBlocked(reason)
+            )
+            return false
+        }
+        addTriggerTestLog(
+            trigger = trigger,
+            status = LogStatus.SUCCESS,
+            message = TriggerTestLogMessages.workflowConstraintsPassed()
         )
         addTriggerTestLog(
             trigger = trigger,

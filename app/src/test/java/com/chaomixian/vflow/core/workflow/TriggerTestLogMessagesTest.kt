@@ -19,12 +19,20 @@ class TriggerTestLogMessagesTest {
             TriggerTestLogMessages.permissionsFailed("通知权限、定位权限")
         )
         assertEquals(
-            "测试触发：约束检查通过",
-            TriggerTestLogMessages.constraintsPassed()
+            "测试触发：触发器过滤条件检查通过",
+            TriggerTestLogMessages.triggerFiltersPassed()
         )
         assertEquals(
-            "测试触发：约束不满足：全局变量 mode 不满足约束",
-            TriggerTestLogMessages.constraintsBlocked("全局变量 mode 不满足约束")
+            "测试触发：触发器过滤条件不满足：全局变量 mode 不满足约束",
+            TriggerTestLogMessages.triggerFiltersBlocked("全局变量 mode 不满足约束")
+        )
+        assertEquals(
+            "测试触发：触发约束检查通过",
+            TriggerTestLogMessages.workflowConstraintsPassed()
+        )
+        assertEquals(
+            "测试触发：触发约束不满足：全局变量 mode 不满足约束",
+            TriggerTestLogMessages.workflowConstraintsBlocked("全局变量 mode 不满足约束")
         )
         assertEquals(
             "测试触发：触发器通过，开始执行工作流",

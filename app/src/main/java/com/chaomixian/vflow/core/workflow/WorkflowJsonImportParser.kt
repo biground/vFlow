@@ -124,7 +124,7 @@ class WorkflowJsonImportParser(
             tags = data.getStringList("tags") ?: meta?.getStringList("tags") ?: emptyList(),
             maxExecutionTime = data.getInt("maxExecutionTime"),
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(data.getString("reentryBehavior"))
-        )
+        ).withTriggerConstraints(data.getActionSteps("triggerConstraints") ?: emptyList())
         return sanitizeWorkflow(workflow)
     }
 
@@ -145,6 +145,7 @@ class WorkflowJsonImportParser(
         val homepage: String? = workflow.homepage
         val tags: List<String>? = workflow.tags
         val triggers: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggers
+        val triggerConstraints: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggerConstraints
         val steps: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.steps
         val reentryBehavior: WorkflowReentryBehavior? = workflow.reentryBehavior
         val id: String? = workflow.id
@@ -171,7 +172,7 @@ class WorkflowJsonImportParser(
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(
                 reentryBehavior?.storedValue
             )
-        )
+        ).withTriggerConstraints(triggerConstraints ?: emptyList())
     }
 
     private fun JsonElement.asJsonObjectOrNull(): JsonObject? {

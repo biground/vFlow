@@ -2,7 +2,9 @@ package com.chaomixian.vflow.core.workflow.model
 
 import android.os.Parcelable
 import com.chaomixian.vflow.core.workflow.WorkflowVisuals
+import com.google.gson.annotations.SerializedName
 import kotlinx.parcelize.Parcelize
+import kotlinx.parcelize.RawValue
 
 private const val MANUAL_TRIGGER_ID = "vflow.trigger.manual"
 
@@ -11,6 +13,8 @@ data class Workflow(
     val id: String,
     var name: String,
     var triggers: List<ActionStep> = emptyList(),
+    @SerializedName("triggerConstraints")
+    private val storedTriggerConstraints: @RawValue List<ActionStep>? = emptyList(),
     var steps: List<ActionStep> = emptyList(),
     var isEnabled: Boolean = true,
     var isFavorite: Boolean = false,
@@ -31,8 +35,15 @@ data class Workflow(
     var maxExecutionTime: Int? = null,
     var reentryBehavior: WorkflowReentryBehavior = WorkflowReentryBehavior.BLOCK_NEW
 ) : Parcelable {
+    val triggerConstraints: List<ActionStep>
+        get() = storedTriggerConstraints.orEmpty()
+
     val allSteps: List<ActionStep>
         get() = triggers + steps
+
+    fun withTriggerConstraints(constraints: List<ActionStep>): Workflow {
+        return copy(storedTriggerConstraints = constraints)
+    }
 
     fun hasTriggerType(triggerModuleId: String): Boolean {
         return triggers.any { it.moduleId == triggerModuleId }
