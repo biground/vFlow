@@ -254,6 +254,7 @@
     <string name="workflow_editor_add_trigger">添加触发器</string>
     <string name="workflow_editor_trigger_group_title">#0 触发器</string>
     <string name="picker_select_trigger">选择一个触发器</string>
+    <string name="picker_select_constraint">选择一个约束</string>
     <string name="picker_select_action">选择一个动作</string>
     <string name="picker_select_constraint">选择一个约束</string>
     <string name="picker_select_date">选择日期</string>
@@ -1084,6 +1085,14 @@
     <string name="desc_restore_block_action">恢复缺失块步骤</string>
     <string name="desc_execute_from_here_action">从当前位置开始执行</string>
     <string name="insert_below">在下方插入</string>
+    <string name="trigger_constraints_title">触发器约束</string>
+    <string name="trigger_constraints_empty">未添加约束</string>
+    <string name="trigger_constraints_count">已添加 %1$d 个约束</string>
+    <string name="trigger_constraints_summary_count">%1$d 个约束</string>
+    <string name="trigger_constraints_add">添加约束</string>
+    <string name="trigger_constraints_delete_title">删除约束</string>
+    <string name="trigger_constraints_delete_message">确定要删除“%1$s”吗？</string>
+    <string name="trigger_constraints_disabled_suffix">已停用</string>
     <string name="desc_select_device">选择设备</string>
     <string name="label_trigger_condition">触发条件</string>
     <string name="hint_package_name">应用包名 (可选)</string>
