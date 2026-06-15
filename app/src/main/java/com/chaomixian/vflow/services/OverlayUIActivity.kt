@@ -21,6 +21,8 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
@@ -56,6 +58,7 @@ import com.google.gson.reflect.TypeToken
 import java.io.File
 import java.util.*
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class OverlayUIActivity : AppCompatActivity() {
@@ -157,6 +160,29 @@ class OverlayUIActivity : AppCompatActivity() {
                     isDateInputType(inputType) -> showDatePickerDialog(title ?: getString(R.string.overlay_ui_input_date_title))
                     else -> showTextInputDialog(title ?: getString(R.string.overlay_ui_input_text_title), inputType)
                 }
+            }
+            "dialog_alert" -> {
+                val message = intent.getStringExtra("message") ?: ""
+                val choices = intent.getStringArrayListExtra("choices").orEmpty()
+                val timeoutSeconds = intent
+                    .takeIf { it.hasExtra("timeout_seconds") }
+                    ?.getLongExtra("timeout_seconds", 0L)
+                val timeoutDefaultIndex = intent
+                    .takeIf { it.hasExtra("timeout_default_index") }
+                    ?.getIntExtra("timeout_default_index", -1)
+                val dismissOnTouchOutside = intent.getBooleanExtra("dismiss_on_touch_outside", true)
+                showDialogAlert(
+                    title ?: getString(R.string.module_vflow_device_dialog_alert_name),
+                    message,
+                    choices,
+                    timeoutSeconds,
+                    timeoutDefaultIndex,
+                    dismissOnTouchOutside
+                )
+            }
+            "list_selection" -> {
+                val choices = intent.getStringArrayListExtra("choices").orEmpty()
+                showListSelectionDialog(title ?: getString(R.string.module_vflow_device_list_selection_name), choices)
             }
             SpeechToTextOverlayContract.REQUEST_TYPE -> handleSpeechToTextRequest(title)
             "pick_image" -> {
@@ -686,6 +712,125 @@ class OverlayUIActivity : AppCompatActivity() {
                 val inputText = editText.text.toString()
                 val result: Any? = if (isNumberInputType(type)) inputText.toDoubleOrNull() else inputText
                 complete(result)
+            }
+            .setNegativeButton(R.string.common_cancel) { _, _ -> cancel() }
+            .setOnCancelListener { cancel() }
+            .show()
+    }
+
+    private fun showDialogAlert(
+        title: String,
+        message: String,
+        choices: List<String>,
+        timeoutSeconds: Long? = null,
+        timeoutDefaultIndex: Int? = null,
+        dismissOnTouchOutside: Boolean = true
+    ) {
+        if (choices.isEmpty()) {
+            cancel()
+            return
+        }
+        if (timeoutSeconds != null) {
+            val defaultIndex = timeoutDefaultIndex
+            if (defaultIndex == null || defaultIndex !in choices.indices) {
+                cancel()
+                return
+            }
+        }
+
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        val bottomPadding = (30 * resources.displayMetrics.density).toInt()
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        val contentLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, 0, padding, bottomPadding)
+        }
+
+        if (message.isNotBlank()) {
+            contentLayout.addView(TextView(this).apply {
+                text = message
+                textSize = 16f
+                setPadding(0, 0, 0, gap)
+            })
+        }
+
+        val timeoutNotice = if (timeoutSeconds != null && timeoutDefaultIndex != null) {
+            getString(
+                R.string.overlay_ui_dialog_alert_timeout_notice,
+                timeoutSeconds,
+                choices[timeoutDefaultIndex]
+            )
+        } else {
+            null
+        }
+        if (timeoutNotice != null) {
+            contentLayout.addView(TextView(this).apply {
+                text = timeoutNotice
+                textSize = 14f
+                setPadding(0, 0, 0, gap)
+            })
+        }
+
+        var timeoutJob: Job? = null
+        lateinit var dialog: AlertDialog
+
+        fun completeSelection(index: Int) {
+            timeoutJob?.cancel()
+            dialog.setOnCancelListener(null)
+            dialog.dismiss()
+            complete(index)
+        }
+
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(contentLayout) })
+            .setOnCancelListener {
+                timeoutJob?.cancel()
+                cancel()
+            }
+            .show()
+        dialog.setCanceledOnTouchOutside(dismissOnTouchOutside)
+
+        choices.forEachIndexed { index, label ->
+            val button = MaterialButton(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener {
+                    completeSelection(index)
+                }
+            }
+            contentLayout.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = gap
+                }
+            )
+        }
+
+        if (timeoutSeconds != null && timeoutDefaultIndex != null) {
+            timeoutJob = lifecycleScope.launch {
+                delay(timeoutSeconds * 1_000L)
+                if (!isFinishing && dialog.isShowing) {
+                    completeSelection(timeoutDefaultIndex)
+                }
+            }
+        }
+    }
+
+    private fun showListSelectionDialog(title: String, choices: List<String>) {
+        if (choices.isEmpty()) {
+            cancel()
+            return
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(choices.toTypedArray()) { dialog, which ->
+                dialog.dismiss()
+                complete(which)
             }
             .setNegativeButton(R.string.common_cancel) { _, _ -> cancel() }
             .setOnCancelListener { cancel() }
