@@ -381,7 +381,7 @@ class WorkflowEditorActivity : BaseActivity() {
         return Workflow(
             id = UUID.randomUUID().toString(),
             name = name,
-            triggers = triggerSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
+            triggers = triggerSteps.map(::normalizeActionStep),
             steps = actionSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
             cardIconRes = WorkflowVisuals.defaultIconResName(),
             cardThemeColor = WorkflowVisuals.randomThemeColorHex()
@@ -516,7 +516,7 @@ class WorkflowEditorActivity : BaseActivity() {
             step.copy(
                 parameters = deepCopyParameters(step.parameters),
                 indentationLevel = step.indentationLevel
-            )
+            ).withConstraints(copySteps(step.constraints))
         }
     }
 
@@ -652,6 +652,11 @@ class WorkflowEditorActivity : BaseActivity() {
 
     private fun normalizeStepParameters(parameters: Map<String, Any?>): Map<String, Any?> {
         return parameters.mapValues { (_, value) -> normalizeParameterValue(value) }
+    }
+
+    private fun normalizeActionStep(step: ActionStep): ActionStep {
+        return step.copy(parameters = normalizeStepParameters(step.parameters))
+            .withConstraints(step.constraints.map(::normalizeActionStep))
     }
 
     private fun normalizeParameterValue(value: Any?): Any? {
@@ -947,16 +952,16 @@ class WorkflowEditorActivity : BaseActivity() {
         editor.onSave = { newStepData ->
             pushUndoSnapshot()
             if (position != -1) {
-                if (focusedInputId != null) {
-                    val updatedParams = triggerSteps[position].parameters.toMutableMap()
-                    updatedParams.putAll(newStepData.parameters)
-                    triggerSteps[position] = triggerSteps[position].copy(parameters = updatedParams)
-                } else {
-                    triggerSteps[position] = triggerSteps[position].copy(parameters = newStepData.parameters)
-                }
+                triggerSteps[position] = TriggerStepEditApplier.applyEdit(
+                    currentStep = triggerSteps[position],
+                    savedStep = newStepData,
+                    focusedInputId = focusedInputId
+                )
             } else {
                 val stepsToAdd = module.createSteps()
-                val configuredFirstStep = stepsToAdd.first().copy(parameters = newStepData.parameters)
+                val configuredFirstStep = stepsToAdd.first()
+                    .copy(parameters = newStepData.parameters)
+                    .withConstraints(newStepData.constraints)
                 triggerSteps.add(configuredFirstStep)
                 if (stepsToAdd.size > 1) {
                     triggerSteps.addAll(stepsToAdd.subList(1, stepsToAdd.size))
@@ -1803,7 +1808,9 @@ class WorkflowEditorActivity : BaseActivity() {
         editor.onSave = { newStepData ->
             pushUndoSnapshot()
             val stepsToAdd = module.createSteps()
-            val configuredFirstStep = stepsToAdd.first().copy(parameters = newStepData.parameters)
+            val configuredFirstStep = stepsToAdd.first()
+                .copy(parameters = newStepData.parameters)
+                .withConstraints(newStepData.constraints)
             triggerSteps.add(insertPosition, configuredFirstStep)
             if (stepsToAdd.size > 1) {
                 triggerSteps.addAll(insertPosition + 1, stepsToAdd.subList(1, stepsToAdd.size))
@@ -1910,7 +1917,7 @@ class WorkflowEditorActivity : BaseActivity() {
             val isNewWorkflow = currentWorkflow == null
             val workflowToSave = currentWorkflow?.copy(
                 name = name,
-                triggers = triggerSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
+                triggers = triggerSteps.map(::normalizeActionStep),
                 steps = actionSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
                 isEnabled = currentWorkflow?.isEnabled ?: true
             ) ?: createDraftWorkflow(name)

@@ -353,7 +353,11 @@ class ActionStepAdapter(
             val inflater = LayoutInflater.from(itemView.context)
             triggerSteps.forEachIndexed { index, step ->
                 val module = ModuleRegistry.getModule(step.moduleId) ?: return@forEachIndexed
-                val rawSummary = module.getSummary(itemView.context, step)
+                val rawSummary = TriggerConstraintUiFormatter.appendCountToSummary(
+                    summary = module.getSummary(itemView.context, step),
+                    count = step.constraints.size,
+                    countText = { itemView.context.getString(R.string.trigger_constraints_summary_count, it) }
+                )
                 val embeddedCard = inflater.inflate(R.layout.item_action_step, triggerContainer, false)
                 bindEmbeddedStepCard(
                     cardView = embeddedCard,
