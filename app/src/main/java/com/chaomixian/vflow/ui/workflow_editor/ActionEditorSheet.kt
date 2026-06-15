@@ -451,15 +451,10 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
 
     private fun editConstraint(index: Int, module: ActionModule?, step: ActionStep?) {
         val targetModule = module ?: ModuleRegistry.getModule(step?.moduleId ?: return) ?: return
+        val parentSheet = this
         val editor = newInstance(targetModule, step, null, allSteps).apply {
             onSave = { savedStep ->
-                val normalizedStep = savedStep.withConstraints(emptyList())
-                if (index >= 0) {
-                    constraintSteps[index] = normalizedStep
-                } else {
-                    constraintSteps.add(normalizedStep)
-                }
-                renderTriggerConstraintsSection()
+                parentSheet.applySavedConstraint(index, savedStep)
             }
             onMagicVariableRequested = { _, _ -> }
             onStartActivityForResult = this@ActionEditorSheet.onStartActivityForResult
@@ -468,6 +463,17 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
             }
         }
         editor.show(childFragmentManager, "ConstraintEditor")
+    }
+
+    private fun applySavedConstraint(index: Int, savedStep: ActionStep) {
+        val updatedConstraints = TriggerConstraintEditApplier.applySavedConstraint(
+            currentConstraints = constraintSteps,
+            index = index,
+            savedStep = savedStep
+        )
+        constraintSteps.clear()
+        constraintSteps.addAll(updatedConstraints)
+        renderTriggerConstraintsSection()
     }
 
     private fun confirmDeleteConstraint(index: Int, moduleName: String) {
