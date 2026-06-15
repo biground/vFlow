@@ -1449,4 +1449,6 @@
     <string name="global_variable_config_invalid_value">变量值不合法</string>
     <string name="global_variable_config_delete_confirm_title">删除全局变量</string>
     <string name="global_variable_config_delete_confirm_message">确定删除全局变量“%1$s”吗？</string>
+    <string name="picker_select_global_variable">选择全局变量</string>
+    <string name="toast_no_global_variables">还没有全局变量。</string>
 </resources>
