@@ -2,7 +2,6 @@
 // 描述: 位置触发器处理器，实现智能位置监听和地理围栏检测
 package com.chaomixian.vflow.core.workflow.module.triggers.handlers
 
-import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
 import android.location.Location
@@ -11,24 +10,26 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import com.chaomixian.vflow.core.logging.DebugLogger
-import com.chaomixian.vflow.core.workflow.constraints.ConstraintEvaluationContext
-import com.chaomixian.vflow.core.workflow.constraints.TriggerConstraintEvaluator
+import com.chaomixian.vflow.core.logging.LocationTriggerLogManager
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerData
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerModule
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
+import java.util.Locale
 
 class LocationTriggerHandler : ListeningTriggerHandler() {
 
     private lateinit var locationManager: LocationManager
     private lateinit var stateStore: GeofenceStateStore
     private var currentLocationListener: LocationListener? = null
-    private var currentStrategy: LocationStrategy = LocationStrategy.PASSIVE
+    private var coarseCheckListener: LocationListener? = null
+    private var scheduledCoarseCheckJob: Job? = null
+    private var currentStrategy: LocationTriggerSchedulePolicy.ProviderStrategy =
+        LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE
 
     // 位置去重和防抖
     private var lastProcessedLocation: Location? = null
@@ -48,17 +49,8 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         private const val MIN_STRATEGY_SWITCH_INTERVAL = 10000L // 最小策略切换间隔（毫秒）
     }
 
-    /**
-     * 定位策略枚举
-     */
-    private enum class LocationStrategy {
-        PASSIVE,   // 完全被动监听（几乎不耗电）
-        NETWORK,   // 网络定位（WiFi + 基站，中等耗电）
-        GPS        // GPS 精确定位（高耗电）
-    }
-
     override fun startListening(context: Context) {
-        DebugLogger.d(TAG, "启动位置监听...")
+        logDebug("启动位置监听")
         locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         stateStore = GeofenceStateStore(context)
         // 初始使用被动监听
@@ -66,26 +58,47 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     }
 
     override fun stopListening(context: Context) {
-        DebugLogger.d(TAG, "停止位置监听...")
+        logDebug("停止位置监听")
+        scheduledCoarseCheckJob?.cancel()
+        scheduledCoarseCheckJob = null
+        removeCoarseCheckListener()
+        clearContinuousLocationListener()
+    }
+
+    private fun clearContinuousLocationListener() {
         currentLocationListener?.let {
             try {
                 locationManager.removeUpdates(it)
             } catch (e: Exception) {
-                DebugLogger.e(TAG, "移除位置监听失败", e)
+                logError("移除位置监听失败", e)
             }
         }
         currentLocationListener = null
+    }
+
+    private fun removeCoarseCheckListener() {
+        coarseCheckListener?.let {
+            try {
+                locationManager.removeUpdates(it)
+            } catch (e: Exception) {
+                logError("移除粗定位监听失败", e)
+            }
+        }
+        coarseCheckListener = null
     }
 
     /**
      * 切换到被动监听模式（最省电）
      */
     private fun switchToPassiveListening(context: Context) {
-        if (currentStrategy == LocationStrategy.PASSIVE && currentLocationListener != null) return
+        if (
+            currentStrategy == LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE &&
+            currentLocationListener != null
+        ) return
 
-        DebugLogger.d(TAG, "切换到被动监听模式")
-        stopListening(context)
-        currentStrategy = LocationStrategy.PASSIVE
+        logDebug("切换到被动监听模式")
+        clearContinuousLocationListener()
+        currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE
 
         currentLocationListener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -93,11 +106,11 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
             }
 
             override fun onProviderEnabled(provider: String) {
-                DebugLogger.d(TAG, "位置提供者已启用: $provider")
+                logDebug("位置提供者已启用: $provider")
             }
 
             override fun onProviderDisabled(provider: String) {
-                DebugLogger.d(TAG, "位置提供者已禁用: $provider")
+                logWarning("位置提供者已禁用: $provider")
             }
 
             @Deprecated("Deprecated in Android API")
@@ -116,27 +129,30 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
                         MIN_DISTANCE_UPDATE_PASSIVE,
                         currentLocationListener!!
                     )
-                    DebugLogger.i(TAG, "被动监听已启动")
+                    logInfo("被动监听已启动")
                 } catch (e: Exception) {
-                    DebugLogger.e(TAG, "启动被动监听失败", e)
+                    logError("启动被动监听失败", e)
                 }
             }
         } catch (e: SecurityException) {
-            DebugLogger.e(TAG, "缺少位置权限", e)
+            logError("缺少位置权限", e)
         } catch (e: Exception) {
-            DebugLogger.e(TAG, "启动被动监听失败", e)
+            logError("启动被动监听失败", e)
         }
     }
 
     /**
      * 切换到网络定位模式（中等耗电）
      */
-    private fun switchToNetworkListening(context: Context) {
-        if (currentStrategy == LocationStrategy.NETWORK && currentLocationListener != null) return
+    private fun switchToNetworkListening(context: Context, intervalMillis: Long) {
+        if (
+            currentStrategy == LocationTriggerSchedulePolicy.ProviderStrategy.NETWORK &&
+            currentLocationListener != null
+        ) return
 
-        DebugLogger.d(TAG, "切换到网络定位模式")
-        stopListening(context)
-        currentStrategy = LocationStrategy.NETWORK
+        logDebug("切换到网络定位模式")
+        clearContinuousLocationListener()
+        currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.NETWORK
 
         currentLocationListener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -144,11 +160,11 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
             }
 
             override fun onProviderEnabled(provider: String) {
-                DebugLogger.d(TAG, "网络定位已启用")
+                logDebug("网络定位已启用")
             }
 
             override fun onProviderDisabled(provider: String) {
-                DebugLogger.d(TAG, "网络定位已禁用")
+                logWarning("网络定位已禁用")
             }
 
             @Deprecated("Deprecated in Android API")
@@ -163,38 +179,38 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
                     try {
                         locationManager.requestLocationUpdates(
                             LocationManager.NETWORK_PROVIDER,
-                            LocationTriggerPreferences.getIntervalMillis(context),
+                            intervalMillis,
                             MIN_DISTANCE_UPDATE_NETWORK,
                             currentLocationListener!!
                         )
-                        DebugLogger.i(
-                            TAG,
-                            "网络定位监听已启动（${LocationTriggerPreferences.getIntervalMinutes(context)}分钟或200米）"
-                        )
+                        logInfo("网络定位监听已启动（${intervalMillis / 60_000L}分钟或200米）")
                     } catch (e: Exception) {
-                        DebugLogger.e(TAG, "启动网络定位失败", e)
+                        logError("启动网络定位失败", e)
                     }
                 }
             } else {
-                DebugLogger.w(TAG, "网络定位不可用，回退到被动监听")
+                logWarning("网络定位不可用，回退到被动监听")
                 switchToPassiveListening(context)
             }
         } catch (e: SecurityException) {
-            DebugLogger.e(TAG, "缺少位置权限", e)
+            logError("缺少位置权限", e)
         } catch (e: Exception) {
-            DebugLogger.e(TAG, "启动网络定位失败", e)
+            logError("启动网络定位失败", e)
         }
     }
 
     /**
      * 切换到 GPS 精确定位模式（高耗电）
      */
-    private fun switchToGPSListening(context: Context) {
-        if (currentStrategy == LocationStrategy.GPS && currentLocationListener != null) return
+    private fun switchToGPSListening(context: Context, intervalMillis: Long) {
+        if (
+            currentStrategy == LocationTriggerSchedulePolicy.ProviderStrategy.GPS &&
+            currentLocationListener != null
+        ) return
 
-        DebugLogger.d(TAG, "切换到 GPS 精确定位模式")
-        stopListening(context)
-        currentStrategy = LocationStrategy.GPS
+        logDebug("切换到 GPS 精确定位模式")
+        clearContinuousLocationListener()
+        currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.GPS
 
         currentLocationListener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
@@ -202,11 +218,11 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
             }
 
             override fun onProviderEnabled(provider: String) {
-                DebugLogger.d(TAG, "GPS 已启用")
+                logDebug("GPS 已启用")
             }
 
             override fun onProviderDisabled(provider: String) {
-                DebugLogger.d(TAG, "GPS 已禁用")
+                logWarning("GPS 已禁用")
             }
 
             @Deprecated("Deprecated in Android API")
@@ -221,26 +237,23 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
                     try {
                         locationManager.requestLocationUpdates(
                             LocationManager.GPS_PROVIDER,
-                            LocationTriggerPreferences.getIntervalMillis(context),
+                            intervalMillis,
                             MIN_DISTANCE_UPDATE_GPS,
                             currentLocationListener!!
                         )
-                        DebugLogger.i(
-                            TAG,
-                            "GPS 监听已启动（${LocationTriggerPreferences.getIntervalMinutes(context)}分钟或50米）"
-                        )
+                        logInfo("GPS 监听已启动（${intervalMillis / 60_000L}分钟或50米）")
                     } catch (e: Exception) {
-                        DebugLogger.e(TAG, "启动 GPS 失败", e)
+                        logError("启动 GPS 失败", e)
                     }
                 }
             } else {
-                DebugLogger.w(TAG, "GPS 不可用，回退到网络定位")
-                switchToNetworkListening(context)
+                logWarning("GPS 不可用，回退到网络定位")
+                switchToNetworkListening(context, intervalMillis)
             }
         } catch (e: SecurityException) {
-            DebugLogger.e(TAG, "缺少位置权限", e)
+            logError("缺少位置权限", e)
         } catch (e: Exception) {
-            DebugLogger.e(TAG, "启动 GPS 失败", e)
+            logError("启动 GPS 失败", e)
         }
     }
 
@@ -250,15 +263,14 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     private fun handleLocationUpdate(context: Context, location: Location) {
         val currentTime = System.currentTimeMillis()
 
-        // 打印所有接收到的位置更新（便于调试）
-        DebugLogger.d(TAG, "收到位置更新: ${location.latitude}, ${location.longitude}, 精度: ${location.accuracy}m, Provider: ${location.provider}")
+        logDebug("收到位置更新: ${formatLocation(location)}")
 
         // 位置去重：如果位置变化很小且时间间隔很短，忽略
         if (shouldIgnoreLocationUpdate(location, currentTime)) {
             return
         }
 
-        DebugLogger.i(TAG, "处理位置更新: ${location.latitude}, ${location.longitude}, 精度: ${location.accuracy}m")
+        logInfo("处理位置更新: ${formatLocation(location)}")
 
         // 更新最后处理的位置和时间
         lastProcessedLocation = location
@@ -267,9 +279,10 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         triggerScope.launch {
             // 1. 计算距离所有围栏的最小距离
             val minDistance = findMinimumDistanceToAnyFence(location)
+            logDebug("最近围栏边缘距离: ${formatMeters(minDistance)}")
 
             // 2. 根据距离动态调整定位策略（带防抖）
-            adjustLocationStrategy(context, location, minDistance, currentTime)
+            adjustLocationStrategy(context, minDistance, currentTime)
 
             // 3. 检查所有围栏的进入/离开事件
             checkGeofenceEvents(context, location)
@@ -282,25 +295,25 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     private fun shouldIgnoreLocationUpdate(location: Location, currentTime: Long): Boolean {
         // 第一次接收位置，永远不忽略
         if (lastProcessedLocation == null) {
-            DebugLogger.d(TAG, "首次接收位置更新，不进行去重检查")
+            logDebug("首次接收位置更新，不进行去重检查")
             return false
         }
 
         // 检查时间间隔
         val timeSinceLastUpdate = currentTime - lastProcessTime
         if (timeSinceLastUpdate < MIN_UPDATE_INTERVAL) {
-            DebugLogger.d(TAG, "忽略位置更新：时间间隔太短 (${timeSinceLastUpdate}ms < ${MIN_UPDATE_INTERVAL}ms)")
+            logDebug("忽略位置更新：时间间隔太短 (${timeSinceLastUpdate}ms < ${MIN_UPDATE_INTERVAL}ms)")
             return true
         }
 
         // 检查位置变化
         val distance = lastProcessedLocation!!.distanceTo(location)
         if (distance < MIN_LOCATION_CHANGE) {
-            DebugLogger.d(TAG, "忽略位置更新：位置变化太小 (${distance}m < ${MIN_LOCATION_CHANGE}m)")
+            logDebug("忽略位置更新：位置变化太小 (${formatMeters(distance.toDouble())} < ${MIN_LOCATION_CHANGE.toInt()}m)")
             return true
         }
 
-        DebugLogger.d(TAG, "位置更新通过去重检查：时间间隔=${timeSinceLastUpdate}ms, 位置变化=${distance}m")
+        logDebug("位置更新通过去重检查：时间间隔=${timeSinceLastUpdate}ms, 位置变化=${formatMeters(distance.toDouble())}")
         return false
     }
 
@@ -334,48 +347,106 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     /**
      * 根据距离动态调整定位策略（带防抖）
      */
-    private suspend fun adjustLocationStrategy(context: Context, location: Location, minDistance: Double, currentTime: Long) {
-        val desiredStrategy = when {
-            minDistance > 10000 -> LocationStrategy.PASSIVE      // 10km 外：仅被动监听
-            minDistance > 2000 -> LocationStrategy.NETWORK      // 2km 外：网络定位
-            minDistance > 500 -> LocationStrategy.NETWORK       // 500m 外：网络定位
-            else -> LocationStrategy.GPS                        // 500m 内：启用 GPS
+    private fun adjustLocationStrategy(context: Context, minDistance: Double, currentTime: Long) {
+        val mode = when (LocationTriggerPreferences.getStrategyMode(context)) {
+            LocationTriggerPreferences.MODE_ACCURATE -> LocationTriggerSchedulePolicy.Mode.ACCURATE
+            else -> LocationTriggerSchedulePolicy.Mode.POWER_SAVING
         }
-        val newStrategy = if (
-            desiredStrategy != LocationStrategy.PASSIVE &&
-            !hasAnyTriggerAllowedForActiveLocation(context)
-        ) {
-            DebugLogger.d(TAG, "位置触发器约束不满足，保持被动定位以降低耗电")
-            LocationStrategy.PASSIVE
-        } else {
-            desiredStrategy
-        }
+        val fixedIntervalMillis = LocationTriggerPreferences.getIntervalMillis(context)
+        val decision = LocationTriggerSchedulePolicy.decide(
+            mode = mode,
+            distanceToNearestFenceEdgeMeters = minDistance,
+            fixedIntervalMillis = fixedIntervalMillis
+        )
+        val newStrategy = decision.strategy
+        logDebug(
+            "策略决策: 模式=$mode, 最近围栏=${formatMeters(minDistance)}, " +
+                    "策略=$newStrategy, 粗定位延迟=${decision.coarseCheckDelayMillis?.let { "${it / 60_000L}分钟" } ?: "无"}"
+        )
 
-        // 防抖：如果距离上次策略切换时间太短，不切换
         if (newStrategy != currentStrategy) {
             val timeSinceLastSwitch = currentTime - lastStrategySwitchTime
 
             if (timeSinceLastSwitch < MIN_STRATEGY_SWITCH_INTERVAL) {
-                DebugLogger.d(TAG, "策略切换防抖：距离上次切换仅 ${timeSinceLastSwitch}ms，保持当前策略 ${currentStrategy}")
+                logDebug("策略切换防抖：距离上次切换仅 ${timeSinceLastSwitch}ms，保持当前策略 ${currentStrategy}")
                 return
             }
 
-            DebugLogger.d(TAG, "切换定位策略: ${currentStrategy} -> ${newStrategy} (距离围栏: ${minDistance.toInt()}m)")
+            logInfo("切换定位策略: ${currentStrategy} -> ${newStrategy} (最近围栏: ${formatMeters(minDistance)})")
             lastStrategySwitchTime = currentTime
 
             when (newStrategy) {
-                LocationStrategy.PASSIVE -> switchToPassiveListening(context)
-                LocationStrategy.NETWORK -> switchToNetworkListening(context)
-                LocationStrategy.GPS -> switchToGPSListening(context)
+                LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE -> switchToPassiveListening(context)
+                LocationTriggerSchedulePolicy.ProviderStrategy.NETWORK -> {
+                    scheduledCoarseCheckJob?.cancel()
+                    scheduledCoarseCheckJob = null
+                    switchToNetworkListening(context, decision.activeIntervalMillis ?: fixedIntervalMillis)
+                }
+                LocationTriggerSchedulePolicy.ProviderStrategy.GPS -> {
+                    scheduledCoarseCheckJob?.cancel()
+                    scheduledCoarseCheckJob = null
+                    switchToGPSListening(context, decision.activeIntervalMillis ?: fixedIntervalMillis)
+                }
             }
+        }
+
+        if (newStrategy == LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE) {
+            decision.coarseCheckDelayMillis?.let { scheduleCoarseLocationCheck(context, it) }
         }
     }
 
-    private suspend fun hasAnyTriggerAllowedForActiveLocation(context: Context): Boolean {
-        if (listeningTriggers.isEmpty()) return false
-        val evaluationContext = ConstraintEvaluationContext.from(context)
-        return listeningTriggers.any { trigger ->
-            TriggerConstraintEvaluator.evaluateLowCost(evaluationContext, trigger.step).allowed
+    private fun scheduleCoarseLocationCheck(context: Context, delayMillis: Long) {
+        scheduledCoarseCheckJob?.cancel()
+        scheduledCoarseCheckJob = triggerScope.launch {
+            delay(delayMillis)
+            requestCoarseLocationOnce(context)
+        }
+        logInfo("已安排 ${delayMillis / 60_000L} 分钟后的网络粗定位检查")
+    }
+
+    private fun requestCoarseLocationOnce(context: Context) {
+        if (!locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            logWarning("网络定位不可用，跳过本次粗定位检查")
+            return
+        }
+
+        removeCoarseCheckListener()
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                removeCoarseCheckListener()
+                handleLocationUpdate(context, location)
+            }
+
+            override fun onProviderEnabled(provider: String) {
+                logDebug("网络定位已启用")
+            }
+
+            override fun onProviderDisabled(provider: String) {
+                logWarning("网络定位已禁用")
+            }
+
+            @Deprecated("Deprecated in Android API")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
+            }
+        }
+        coarseCheckListener = listener
+
+        Handler(Looper.getMainLooper()).post {
+            try {
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    0L,
+                    0f,
+                    listener
+                )
+                logInfo("已请求一次网络粗定位")
+            } catch (e: SecurityException) {
+                logError("缺少位置权限", e)
+                removeCoarseCheckListener()
+            } catch (e: Exception) {
+                logError("请求网络粗定位失败", e)
+                removeCoarseCheckListener()
+            }
         }
     }
 
@@ -403,13 +474,18 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
             // 获取上次的状态
             val fenceId = generateFenceId(trigger.triggerId, fenceLat, fenceLon, fenceRadius)
             val wasInFence = stateStore.isInFence(fenceId)
+            logDebug(
+                "检查围栏 '${trigger.workflowName}': 距中心=${formatMeters(distance)}, " +
+                        "半径=${formatMeters(fenceRadius)}, 当前=${if (isInFence) "围栏内" else "围栏外"}, " +
+                        "上次=${if (wasInFence) "围栏内" else "围栏外"}"
+            )
 
             // 检查进入事件
             if (!wasInFence && isInFence) {
                 stateStore.setInFence(fenceId, true)
 
                 if (configEvent == LocationTriggerModule.EVENT_ENTER) {
-                    DebugLogger.i(TAG, "触发工作流 '${trigger.workflowName}'：进入围栏")
+                    logInfo("触发工作流 '${trigger.workflowName}'：进入围栏")
                     executeWorkflow(context, trigger, location)
                 }
             }
@@ -418,7 +494,7 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
                 stateStore.setInFence(fenceId, false)
 
                 if (configEvent == LocationTriggerModule.EVENT_EXIT) {
-                    DebugLogger.i(TAG, "触发工作流 '${trigger.workflowName}'：离开围栏")
+                    logInfo("触发工作流 '${trigger.workflowName}'：离开围栏")
                     executeWorkflow(context, trigger, location)
                 }
             }
@@ -460,6 +536,42 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
      */
     private fun generateFenceId(triggerId: String, lat: Double, lon: Double, radius: Double): String {
         return "${triggerId}_${(lat * 10000).toInt()}_${(lon * 10000).toInt()}_${radius.toInt()}"
+    }
+
+    private fun logDebug(message: String) {
+        DebugLogger.d(TAG, message)
+        LocationTriggerLogManager.d(message)
+    }
+
+    private fun logInfo(message: String) {
+        DebugLogger.i(TAG, message)
+        LocationTriggerLogManager.i(message)
+    }
+
+    private fun logWarning(message: String) {
+        DebugLogger.w(TAG, message)
+        LocationTriggerLogManager.w(message)
+    }
+
+    private fun logError(message: String, throwable: Throwable) {
+        DebugLogger.e(TAG, message, throwable)
+        LocationTriggerLogManager.e("$message: ${throwable.localizedMessage ?: throwable.javaClass.simpleName}")
+    }
+
+    private fun formatLocation(location: Location): String {
+        return String.format(
+            Locale.US,
+            "纬度 %.6f，经度 %.6f，精度 %.1fm，Provider: %s",
+            location.latitude,
+            location.longitude,
+            location.accuracy,
+            location.provider ?: "unknown",
+        )
+    }
+
+    private fun formatMeters(value: Double): String {
+        if (value == Double.MAX_VALUE) return "无可用围栏"
+        return String.format(Locale.US, "%.1fm", value)
     }
 
     /**
