@@ -117,8 +117,12 @@
     <string name="settings_switch_auto_check_updates_desc">Automatically check for new versions when opening Settings.</string>
     <string name="settings_switch_allow_show_on_lock_screen">Allow on lock screen</string>
     <string name="settings_switch_allow_show_on_lock_screen_desc">Allow dialogs and similar surfaces to appear on the lock screen.</string>
+    <string name="settings_location_strategy_mode">Location trigger strategy</string>
+    <string name="settings_location_strategy_mode_desc">Power saving checks coarsely by distance and uses short GPS near fences. Accurate checks at a fixed interval.</string>
+    <string name="settings_location_strategy_power_saving">Power saving</string>
+    <string name="settings_location_strategy_accurate">Accurate</string>
     <string name="settings_location_update_interval">Location trigger interval</string>
-    <string name="settings_location_update_interval_desc">Minimum interval for active location updates. Shorter intervals react faster but use more battery.</string>
+    <string name="settings_location_update_interval_desc">Fixed check interval for Accurate mode, also used as the active-location reference near fences in Power saving mode.</string>
     <string name="settings_location_update_interval_value">%1$d min</string>
     <string name="settings_amap_api_key">AMap API Key</string>
     <string name="settings_amap_api_key_desc">Used by the location trigger map picker. Apply for a key with this app package and signing SHA1.</string>
@@ -344,6 +348,8 @@
     <string name="home_permission_good">Status: Good, all permissions granted</string>
     <string name="home_permission_missing">Status: %d missing permissions</string>
     <string name="home_recent_logs">Recent Logs</string>
+    <string name="home_location_trigger_logs">Location Trigger Logs</string>
+    <string name="home_location_trigger_logs_empty">No location trigger logs yet</string>
     <string name="home_quick_execute">Quick Execute</string>
     <string name="home_starting_execution">Starting: %s</string>
     <string name="home_stopped_execution">Stopped: %s</string>
@@ -1044,6 +1050,8 @@
     <string name="label_execution_log">Execution Log</string>
     <string name="home_logs_clear_confirm_title">Clear all execution logs?</string>
     <string name="home_logs_clear_confirm_message">This will delete every execution record shown in the recent logs sheet, and it cannot be undone.</string>
+    <string name="home_location_logs_clear_confirm_title">Clear all location trigger logs?</string>
+    <string name="home_location_logs_clear_confirm_message">This will delete the location trigger diagnostics shown on Home, and it cannot be undone.</string>
     <string name="desc_execute_workflow">Execute Workflow</string>
     <string name="text_when_opened">When Opened</string>
     <string name="text_when_closed">When Closed</string>

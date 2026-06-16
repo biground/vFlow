@@ -17,4 +17,28 @@ class LocationTriggerPreferencesTest {
         assertEquals(12, LocationTriggerPreferences.normalizeIntervalMinutes(12))
         assertEquals(30, LocationTriggerPreferences.normalizeIntervalMinutes(99))
     }
+
+    @Test
+    fun `default strategy mode is power saving`() {
+        assertEquals(
+            LocationTriggerPreferences.MODE_POWER_SAVING,
+            LocationTriggerPreferences.DEFAULT_STRATEGY_MODE
+        )
+    }
+
+    @Test
+    fun `normalize accepts only supported strategy modes`() {
+        assertEquals(
+            LocationTriggerPreferences.MODE_POWER_SAVING,
+            LocationTriggerPreferences.normalizeStrategyMode("")
+        )
+        assertEquals(
+            LocationTriggerPreferences.MODE_POWER_SAVING,
+            LocationTriggerPreferences.normalizeStrategyMode("invalid")
+        )
+        assertEquals(
+            LocationTriggerPreferences.MODE_ACCURATE,
+            LocationTriggerPreferences.normalizeStrategyMode(LocationTriggerPreferences.MODE_ACCURATE)
+        )
+    }
 }

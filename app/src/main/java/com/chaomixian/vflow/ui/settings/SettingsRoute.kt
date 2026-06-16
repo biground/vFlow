@@ -157,6 +157,14 @@ fun SettingsRoute(
             onSetAllowShowOnLockScreen = { enabled ->
                 settingsViewModel.setAllowShowOnLockScreen(context, enabled)
             },
+            onSetLocationStrategyMode = { mode ->
+                settingsViewModel.setLocationStrategyMode(context, mode)
+                context.startService(
+                    Intent(context, TriggerService::class.java).apply {
+                        action = TriggerService.ACTION_RELOAD_TRIGGERS
+                    }
+                )
+            },
             onSetLocationUpdateIntervalMinutes = { minutes ->
                 settingsViewModel.setLocationUpdateIntervalMinutes(context, minutes)
                 context.startService(

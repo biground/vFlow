@@ -43,6 +43,7 @@ data class SettingsUiState(
     val defaultRetryCount: Int = ActionStepExecutionSettings.DEFAULT_RETRY_COUNT,
     val defaultRetryIntervalMillis: Long = ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS,
     val allowShowOnLockScreen: Boolean = false,
+    val locationStrategyMode: String = LocationTriggerPreferences.DEFAULT_STRATEGY_MODE,
     val locationUpdateIntervalMinutes: Int = LocationTriggerPreferences.DEFAULT_INTERVAL_MINUTES,
     val amapApiKey: String = "",
     val defaultShellMode: String = "shizuku",
@@ -98,6 +99,7 @@ class SettingsViewModel : ViewModel() {
                     ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS
                 ),
                 allowShowOnLockScreen = OverlayUiPreferences.isShowOnLockScreenAllowed(context),
+                locationStrategyMode = LocationTriggerPreferences.getStrategyMode(context),
                 locationUpdateIntervalMinutes = LocationTriggerPreferences.getIntervalMinutes(context),
                 amapApiKey = AmapApiKeyPreferences.getApiKey(context),
                 defaultShellMode = prefs.getString(
@@ -229,6 +231,13 @@ class SettingsViewModel : ViewModel() {
                 locationUpdateIntervalMinutes =
                     LocationTriggerPreferences.normalizeIntervalMinutes(minutes)
             )
+        }
+    }
+
+    fun setLocationStrategyMode(context: Context, mode: String) {
+        LocationTriggerPreferences.setStrategyMode(context, mode)
+        _uiState.update {
+            it.copy(locationStrategyMode = LocationTriggerPreferences.normalizeStrategyMode(mode))
         }
     }
 

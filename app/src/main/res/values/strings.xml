@@ -117,8 +117,12 @@
     <string name="settings_switch_auto_check_updates_desc">进入设置时自动检查新版本。</string>
     <string name="settings_switch_allow_show_on_lock_screen">允许锁屏显示</string>
     <string name="settings_switch_allow_show_on_lock_screen_desc">允许弹窗等在锁屏界面显示。</string>
+    <string name="settings_location_strategy_mode">位置触发器策略</string>
+    <string name="settings_location_strategy_mode_desc">省电模式按距离动态粗查，靠近围栏时短时使用 GPS；准确模式按固定间隔检查。</string>
+    <string name="settings_location_strategy_power_saving">省电</string>
+    <string name="settings_location_strategy_accurate">准确</string>
     <string name="settings_location_update_interval">位置触发器定位间隔</string>
-    <string name="settings_location_update_interval_desc">主动获取位置的最短时间间隔。越短越及时，但更耗电。</string>
+    <string name="settings_location_update_interval_desc">准确模式的固定检查间隔，也是省电模式靠近围栏时的主动定位参考间隔。</string>
     <string name="settings_location_update_interval_value">%1$d 分钟</string>
     <string name="settings_amap_api_key">高德地图 API Key</string>
     <string name="settings_amap_api_key_desc">用于位置触发器的地图选点。需使用当前应用包名和签名申请。</string>
@@ -344,6 +348,8 @@
     <string name="home_permission_good">状态：良好，所有权限均已授予</string>
     <string name="home_permission_missing">状态：存在 %d 个缺失的权限</string>
     <string name="home_recent_logs">最近日志</string>
+    <string name="home_location_trigger_logs">位置触发器日志</string>
+    <string name="home_location_trigger_logs_empty">暂无位置触发器日志</string>
     <string name="home_quick_execute">快速执行</string>
     <string name="home_starting_execution">开始执行：%s</string>
     <string name="home_stopped_execution">已停止：%s</string>
@@ -1044,6 +1050,8 @@
     <string name="label_execution_log">执行日志</string>
     <string name="home_logs_clear_confirm_title">清空所有执行日志？</string>
     <string name="home_logs_clear_confirm_message">这会删除最近日志中的全部执行记录，且无法恢复。</string>
+    <string name="home_location_logs_clear_confirm_title">清空所有位置触发器日志？</string>
+    <string name="home_location_logs_clear_confirm_message">这会删除主页中的位置触发器诊断记录，且无法恢复。</string>
     <string name="desc_execute_workflow">执行工作流</string>
     <string name="text_when_opened">打开时</string>
     <string name="text_when_closed">关闭时</string>
