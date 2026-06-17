@@ -15,9 +15,14 @@ import com.chaomixian.vflow.core.module.CustomEditorViewHolder
 import com.chaomixian.vflow.core.module.ModuleUIProvider
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.core.workflow.module.triggers.handlers.WifiTriggerHandler
+import com.chaomixian.vflow.services.ShellManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class WifiTriggerUIProvider : ModuleUIProvider {
     companion object {
@@ -44,6 +49,7 @@ class WifiTriggerUIProvider : ModuleUIProvider {
 
         val signalOptionsContainer: View = view.findViewById(R.id.container_signal_options)
         val signalSsidEdit: EditText = view.findViewById(R.id.edit_signal_ssid)
+        val selectSavedNetworkButton: Button = view.findViewById(R.id.button_select_saved_wifi_network)
         val signalModeCg: ChipGroup = view.findViewById(R.id.cg_signal_mode)
         val signalModePassiveChip: Chip = view.findViewById(R.id.chip_signal_mode_passive)
         val signalModePreciseChip: Chip = view.findViewById(R.id.chip_signal_mode_precise)
@@ -131,6 +137,9 @@ class WifiTriggerUIProvider : ModuleUIProvider {
         holder.signalSsidEdit.addTextChangedListener(SimpleTextWatcher { onParametersChanged() })
         holder.signalCooldownEdit.addTextChangedListener(SimpleTextWatcher { onParametersChanged() })
         holder.preciseScanIntervalEdit.addTextChangedListener(SimpleTextWatcher { onParametersChanged() })
+        holder.selectSavedNetworkButton.setOnClickListener {
+            showSavedNetworkSelectionDialog(context, holder, onParametersChanged)
+        }
         val networkClickListener = View.OnClickListener { showNetworkSelectionDialog(context, holder, onParametersChanged) }
         holder.selectNetworkButton.setOnClickListener(networkClickListener)
         holder.networkTextView.setOnClickListener(networkClickListener)
@@ -227,6 +236,40 @@ class WifiTriggerUIProvider : ModuleUIProvider {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun showSavedNetworkSelectionDialog(context: Context, holder: EditorViewHolder, onParametersChanged: () -> Unit) {
+        holder.selectSavedNetworkButton.isEnabled = false
+        CoroutineScope(Dispatchers.Main).launch {
+            val savedSsids = withContext(Dispatchers.IO) {
+                runCatching {
+                    val output = ShellManager.execShellCommand(
+                        context.applicationContext,
+                        "cmd wifi list-networks",
+                        ShellManager.ShellMode.AUTO
+                    )
+                    WifiSavedNetworkParser.parseListNetworksOutput(output)
+                }.getOrDefault(emptyList())
+            }
+            holder.selectSavedNetworkButton.isEnabled = true
+
+            if (savedSsids.isEmpty()) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_saved_wifi_networks_unavailable),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.button_select_saved_wifi_network)
+                .setItems(savedSsids.toTypedArray()) { _, which ->
+                    holder.signalSsidEdit.setText(savedSsids[which])
+                    onParametersChanged()
+                }
+                .show()
+        }
     }
 
     private fun updateSelectedNetworkText(context: Context, holder: EditorViewHolder, target: String) {

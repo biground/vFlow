@@ -158,6 +158,15 @@
             android:inputType="text"
             android:singleLine="true" />
 
+        <Button
+            android:id="@+id/button_select_saved_wifi_network"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:icon="@drawable/rounded_android_wifi_3_bar_24"
+            android:text="@string/button_select_saved_wifi_network" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

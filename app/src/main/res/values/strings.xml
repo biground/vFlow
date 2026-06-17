@@ -902,6 +902,8 @@
     <string name="text_wifi_signal_change">信号变化</string>
     <string name="label_wifi_signal_ssid">SSID</string>
     <string name="hint_wifi_signal_ssid">输入要监控的 Wi-Fi 名称</string>
+    <string name="button_select_saved_wifi_network">选择已保存 Wi-Fi</string>
+    <string name="toast_saved_wifi_networks_unavailable">无法读取已保存 Wi-Fi，请手动输入 SSID</string>
     <string name="label_wifi_signal_mode">监控模式</string>
     <string name="text_wifi_signal_mode_passive">被动档</string>
     <string name="text_wifi_signal_mode_precise">精确档</string>
