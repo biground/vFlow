@@ -899,6 +899,18 @@
     <string name="option_wifi_trigger_manual_input">手动输入...</string>
     <string name="dialog_wifi_trigger_manual_ssid_title">手动输入 SSID</string>
     <string name="hint_wifi_trigger_manual_ssid">输入 Wi-Fi 名称（SSID）</string>
+    <string name="text_wifi_signal_change">信号变化</string>
+    <string name="label_wifi_signal_ssid">SSID</string>
+    <string name="hint_wifi_signal_ssid">输入要监控的 Wi-Fi 名称</string>
+    <string name="label_wifi_signal_mode">监控模式</string>
+    <string name="text_wifi_signal_mode_passive">被动档</string>
+    <string name="text_wifi_signal_mode_precise">精确档</string>
+    <string name="label_wifi_signal_condition">触发条件</string>
+    <string name="label_wifi_signal_level_threshold">信号档位</string>
+    <string name="label_wifi_signal_cooldown">冷却时间（秒）</string>
+    <string name="hint_wifi_signal_cooldown">默认 60</string>
+    <string name="label_wifi_signal_precise_interval">精确扫描间隔（分钟）</string>
+    <string name="hint_wifi_signal_precise_interval">默认 15，受系统限频影响</string>
     <string name="button_add_input">添加输入</string>
     <string name="text_turned_on">开启时</string>
     <string name="text_turned_off">关闭时</string>
@@ -1241,6 +1253,8 @@
     <string name="permission_desc_write_settings">用于调整屏幕亮度等系统级别的设置。</string>
     <string name="permission_name_location">精确定位</string>
     <string name="permission_desc_location">在部分安卓版本上，获取已保存的Wi-Fi列表需要此权限。</string>
+    <string name="permission_name_nearby_wifi">附近 Wi-Fi 设备</string>
+    <string name="permission_desc_nearby_wifi">用于读取附近 Wi-Fi 扫描结果，以监控指定 SSID 的信号变化。</string>
     <string name="permission_name_background_location">后台位置访问</string>
     <string name="permission_desc_background_location">需要在后台持续监听位置变化时使用此权限，例如位置触发器。</string>
     <string name="permission_name_shizuku">Shizuku</string>

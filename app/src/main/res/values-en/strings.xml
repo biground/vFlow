@@ -899,6 +899,18 @@
     <string name="option_wifi_trigger_manual_input">Enter manually...</string>
     <string name="dialog_wifi_trigger_manual_ssid_title">Enter SSID Manually</string>
     <string name="hint_wifi_trigger_manual_ssid">Enter Wi-Fi name (SSID)</string>
+    <string name="text_wifi_signal_change">Signal Change</string>
+    <string name="label_wifi_signal_ssid">SSID</string>
+    <string name="hint_wifi_signal_ssid">Enter the Wi-Fi name to monitor</string>
+    <string name="label_wifi_signal_mode">Monitoring Mode</string>
+    <string name="text_wifi_signal_mode_passive">Passive</string>
+    <string name="text_wifi_signal_mode_precise">Precise</string>
+    <string name="label_wifi_signal_condition">Trigger Condition</string>
+    <string name="label_wifi_signal_level_threshold">Signal Level</string>
+    <string name="label_wifi_signal_cooldown">Cooldown (seconds)</string>
+    <string name="hint_wifi_signal_cooldown">Default 60</string>
+    <string name="label_wifi_signal_precise_interval">Precise Scan Interval (minutes)</string>
+    <string name="hint_wifi_signal_precise_interval">Default 15, subject to system throttling</string>
     <string name="button_add_input">Add Input</string>
     <string name="text_turned_on">Turned On</string>
     <string name="text_turned_off">Turned Off</string>
@@ -1241,6 +1253,8 @@
     <string name="permission_desc_write_settings">Used for system-level settings like screen brightness adjustment.</string>
     <string name="permission_name_location">Fine Location</string>
     <string name="permission_desc_location">Required on some Android versions to access saved Wi-Fi lists.</string>
+    <string name="permission_name_nearby_wifi">Nearby Wi-Fi Devices</string>
+    <string name="permission_desc_nearby_wifi">Used to read nearby Wi-Fi scan results and monitor signal changes for a specified SSID.</string>
     <string name="permission_name_background_location">Background Location Access</string>
     <string name="permission_desc_background_location">Required to continuously monitor location changes in the background, such as for location triggers.</string>
     <string name="permission_name_shizuku">Shizuku</string>
