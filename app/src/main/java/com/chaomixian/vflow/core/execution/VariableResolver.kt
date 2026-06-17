@@ -130,7 +130,7 @@ object VariableResolver {
         context: ExecutionContext
     ): VObject {
         return resolveExistingVariableObject(segment, context)
-            ?: VObjectFactory.from("{${segment.rawExpression}}") // 保持原样或返回空
+            ?: VObjectFactory.from(segment.rawExpression) // 保持原始变量引用，避免递归解析时不断叠加花括号
     }
 
     private fun resolveExistingVariableObject(
