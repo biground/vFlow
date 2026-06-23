@@ -57,4 +57,22 @@ class TextToSpeechSupportTest {
             )
         )
     }
+
+    @Test
+    fun `engine candidates keep default first then try remaining installed engines`() {
+        assertEquals(
+            listOf("com.xiaomi.mibrain.speech", "com.google.android.tts"),
+            TextToSpeechSupport.orderEngineCandidates(
+                defaultEngine = "com.xiaomi.mibrain.speech",
+                availableEngines = listOf("com.xiaomi.mibrain.speech", "com.google.android.tts")
+            )
+        )
+        assertEquals(
+            listOf("com.xiaomi.mibrain.speech", "com.google.android.tts"),
+            TextToSpeechSupport.orderEngineCandidates(
+                defaultEngine = null,
+                availableEngines = listOf("com.xiaomi.mibrain.speech", "com.google.android.tts")
+            )
+        )
+    }
 }

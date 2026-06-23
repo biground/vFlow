@@ -459,8 +459,23 @@ class TextToSpeechModule : BaseModule() {
     }
 
     private suspend fun initializeTextToSpeech(): TextToSpeechInitResult {
+        val engineCandidates = resolveTextToSpeechEnginePackages()
+        val candidates = engineCandidates.ifEmpty { listOf(null) }
+        var lastStatus: Int? = null
+
+        for (enginePackage in candidates) {
+            val result = initializeTextToSpeech(enginePackage)
+            when (result) {
+                is TextToSpeechInitResult.Ready -> return result
+                is TextToSpeechInitResult.Failed -> lastStatus = result.status
+            }
+        }
+
+        return TextToSpeechInitResult.Failed(lastStatus)
+    }
+
+    private suspend fun initializeTextToSpeech(enginePackage: String?): TextToSpeechInitResult {
         var tts: TextToSpeech? = null
-        val enginePackage = resolveTextToSpeechEnginePackage()
         val status = withTimeoutOrNull(TTS_INIT_TIMEOUT_MS) {
             suspendCancellableCoroutine<Int> { continuation ->
                 val created = TextToSpeech(appContext, { initStatus ->
@@ -488,13 +503,13 @@ class TextToSpeechModule : BaseModule() {
         }
     }
 
-    private fun resolveTextToSpeechEnginePackage(): String? {
+    private fun resolveTextToSpeechEnginePackages(): List<String> {
         val defaultEngine = Settings.Secure.getString(
             appContext.contentResolver,
             SETTING_TTS_DEFAULT_SYNTH
         )
         val availableEngines = queryTextToSpeechEnginePackages()
-        return TextToSpeechSupport.selectEnginePackage(defaultEngine, availableEngines)
+        return TextToSpeechSupport.orderEngineCandidates(defaultEngine, availableEngines)
     }
 
     private fun queryTextToSpeechEnginePackages(): List<String> {
@@ -527,11 +542,20 @@ private sealed class TextToSpeechSpeakResult {
 
 internal object TextToSpeechSupport {
     fun selectEnginePackage(defaultEngine: String?, availableEngines: List<String>): String? {
+        return orderEngineCandidates(defaultEngine, availableEngines).firstOrNull()
+    }
+
+    fun orderEngineCandidates(defaultEngine: String?, availableEngines: List<String>): List<String> {
         val installedEngines = availableEngines.filter { it.isNotBlank() }
         val normalizedDefault = defaultEngine?.takeIf { it.isNotBlank() }
-        return when {
-            normalizedDefault != null && normalizedDefault in installedEngines -> normalizedDefault
-            else -> installedEngines.firstOrNull()
+
+        return buildList {
+            if (normalizedDefault != null && normalizedDefault in installedEngines) {
+                add(normalizedDefault)
+            }
+            installedEngines
+                .filter { it != normalizedDefault }
+                .forEach(::add)
         }
     }
 
