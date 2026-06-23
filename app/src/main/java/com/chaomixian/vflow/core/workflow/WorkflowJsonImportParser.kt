@@ -124,7 +124,7 @@ class WorkflowJsonImportParser(
             tags = data.getStringList("tags") ?: meta?.getStringList("tags") ?: emptyList(),
             maxExecutionTime = data.getInt("maxExecutionTime"),
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(data.getString("reentryBehavior"))
-        )
+        ).withTriggerConstraints(data.getActionSteps("triggerConstraints") ?: emptyList())
         return sanitizeWorkflow(workflow)
     }
 
@@ -145,19 +145,25 @@ class WorkflowJsonImportParser(
         val homepage: String? = workflow.homepage
         val tags: List<String>? = workflow.tags
         val triggers: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggers
+        val triggerConstraints: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggerConstraints
         val steps: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.steps
         val reentryBehavior: WorkflowReentryBehavior? = workflow.reentryBehavior
+        val id: String? = workflow.id
+        val name: String? = workflow.name
+        val version: String? = workflow.version
+        val cardIconRes: String? = workflow.cardIconRes
+        val cardThemeColor: String? = workflow.cardThemeColor
 
         return workflow.copy(
-            id = workflow.id.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
-            name = workflow.name.takeIf { it.isNotBlank() } ?: "未命名工作流",
+            id = id?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
+            name = name?.takeIf { it.isNotBlank() } ?: "未命名工作流",
             triggers = triggers ?: emptyList(),
             steps = steps ?: emptyList(),
             folderId = workflow.folderId?.takeIf { it.isNotBlank() },
-            cardIconRes = WorkflowVisuals.normalizeIconResName(workflow.cardIconRes),
-            cardThemeColor = WorkflowVisuals.normalizeThemeColorHex(workflow.cardThemeColor),
+            cardIconRes = WorkflowVisuals.normalizeIconResName(cardIconRes),
+            cardThemeColor = WorkflowVisuals.normalizeThemeColorHex(cardThemeColor),
             modifiedAt = workflow.modifiedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
-            version = workflow.version.takeIf { it.isNotBlank() } ?: "1.0.0",
+            version = version?.takeIf { it.isNotBlank() } ?: "1.0.0",
             vFlowLevel = workflow.vFlowLevel.takeIf { it > 0 } ?: 1,
             description = description?.takeIf { it.isNotBlank() } ?: "",
             author = author?.takeIf { it.isNotBlank() } ?: "",
@@ -166,7 +172,7 @@ class WorkflowJsonImportParser(
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(
                 reentryBehavior?.storedValue
             )
-        )
+        ).withTriggerConstraints(triggerConstraints ?: emptyList())
     }
 
     private fun JsonElement.asJsonObjectOrNull(): JsonObject? {
@@ -214,17 +220,21 @@ class WorkflowJsonImportParser(
         val element = get(name) ?: return null
         if (!element.isJsonArray) return null
         return element.asJsonArray.mapNotNull { item ->
-            val obj = item.asJsonObjectOrNull() ?: return@mapNotNull null
-            val moduleId = obj.getString("moduleId") ?: return@mapNotNull null
-            val parameters = obj.getMap("parameters") ?: emptyMap()
-            com.chaomixian.vflow.core.workflow.model.ActionStep(
-                moduleId = moduleId,
-                parameters = parameters,
-                isDisabled = obj.getBoolean("isDisabled") ?: false,
-                indentationLevel = obj.getInt("indentationLevel") ?: 0,
-                id = obj.getString("id")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-            )
+            item.asJsonObjectOrNull()?.toActionStep()
         }
+    }
+
+    private fun JsonObject.toActionStep(): com.chaomixian.vflow.core.workflow.model.ActionStep? {
+        val moduleId = getString("moduleId") ?: return null
+        val parameters = getMap("parameters") ?: emptyMap()
+        val constraints = getActionSteps("constraints") ?: emptyList()
+        return com.chaomixian.vflow.core.workflow.model.ActionStep(
+            moduleId = moduleId,
+            parameters = parameters,
+            isDisabled = getBoolean("isDisabled") ?: false,
+            indentationLevel = getInt("indentationLevel") ?: 0,
+            id = getString("id")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        ).withConstraints(constraints)
     }
 
     private fun JsonObject.getMap(name: String): Map<String, Any?>? {

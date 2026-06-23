@@ -201,7 +201,9 @@ enum class PickerType {
     /** 日期时间选择器 */
     DATETIME,
     /** 屏幕区域选择器 */
-    SCREEN_REGION
+    SCREEN_REGION,
+    /** 全局变量选择器 */
+    GLOBAL_VARIABLE
 }
 
 /**

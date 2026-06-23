@@ -36,14 +36,38 @@
             android:clipToPadding="false"
             android:orientation="vertical" />
 
-        <Button
-            android:id="@+id/button_add_trigger"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/layout_trigger_group_actions"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_marginTop="6dp"
-            android:text="@string/workflow_editor_add_trigger"
-            app:icon="@drawable/ic_add" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/button_add_trigger"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/workflow_editor_add_trigger"
+                app:icon="@drawable/ic_add" />
+
+            <Button
+                android:id="@+id/button_add_workflow_trigger_constraint"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/workflow_trigger_constraints_add"
+                app:icon="@drawable/rounded_add_24" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layout_workflow_trigger_constraints"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

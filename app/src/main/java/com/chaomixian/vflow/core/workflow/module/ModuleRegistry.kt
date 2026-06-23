@@ -18,6 +18,7 @@ import com.chaomixian.vflow.core.workflow.module.snippet.*
 import com.chaomixian.vflow.core.workflow.module.ui.blocks.*
 import com.chaomixian.vflow.core.workflow.module.ui.components.*
 import com.chaomixian.vflow.core.workflow.module.core.*
+import com.chaomixian.vflow.core.workflow.module.constraints.*
 
 object ModuleRegistry {
     private val modules = mutableMapOf<String, ActionModule>()
@@ -77,17 +78,27 @@ object ModuleRegistry {
         register(IntervalTriggerModule(), context)
         register(BatteryTriggerModule(), context)
         register(PowerTriggerModule(), context)
+        register(ShizukuStoppedTriggerModule(), context)
         register(ScreenTriggerModule(), context)
         register(WifiTriggerModule(), context)
         register(BluetoothTriggerModule(), context)
         register(SmsTriggerModule(), context)
         register(CallTriggerModule(), context)
         register(NotificationTriggerModule(), context)
+        register(GlobalVariableTriggerModule(), context)
         register(ElementTriggerModule(), context)
         register(GKDTriggerModule(), context)
         register(LocationTriggerModule(), context)
         register(PoseTriggerModule(), context)
         register(VoiceTriggerModule(), context)
+
+        // 约束
+        register(TimeRangeConstraintModule(), context)
+        register(WeekdayConstraintModule(), context)
+        register(GlobalVariableConstraintModule(), context)
+        register(ChargingStateConstraintModule(), context)
+        register(ScreenStateConstraintModule(), context)
+        register(NetworkStateConstraintModule(), context)
 
         // 界面交互
         register(FindTextModule(), context)
@@ -172,6 +183,8 @@ object ModuleRegistry {
         // 应用与系统
         register(DelayModule(), context)
         register(InputModule(), context)
+        register(DialogAlertModule(), context)
+        register(ListSelectionModule(), context)
         register(SpeechToTextModule(), context)
         register(QuickViewModule(), context)
         register(ToastModule(), context)
@@ -206,6 +219,7 @@ object ModuleRegistry {
         register(CallPhoneModule(), context)
         register(DarkModeModule(), context)
         register(DoNotDisturbModule(), context)
+        register(VibrationModeModule(), context)
         register(VibrationModule(), context)
         register(FlashlightModule(), context)
         register(GetBatteryStatusModule(), context)
@@ -224,6 +238,8 @@ object ModuleRegistry {
         // 网络控制组
         register(CoreBluetoothModule(), context)           // 蓝牙控制（开启/关闭/切换）
         register(CoreBluetoothStateModule(), context)      // 读取蓝牙状态
+        register(CoreBluetoothDeviceConnectedModule(), context) // 检查指定蓝牙设备连接
+        register(CoreBluetoothSwitchDeviceModule(), context) // 尝试连接/切换指定蓝牙设备
         register(CoreWifiModule(), context)                // WiFi控制（开启/关闭/切换）
         register(CoreWifiStateModule(), context)           // 读取WiFi状态
         register(CoreHotspotModule(), context)             // 热点控制（开启/关闭/切换）

@@ -175,6 +175,15 @@ object PermissionManager {
         descriptionStringRes = R.string.permission_desc_location
     )
 
+    val NEARBY_WIFI = Permission(
+        id = Manifest.permission.NEARBY_WIFI_DEVICES,
+        name = "附近 Wi-Fi 设备",
+        description = "用于读取附近 Wi-Fi 扫描结果，以监控指定 SSID 的信号变化。",
+        type = PermissionType.RUNTIME,
+        nameStringRes = R.string.permission_name_nearby_wifi,
+        descriptionStringRes = R.string.permission_desc_nearby_wifi
+    )
+
     // 定义 Shizuku 权限
     val SHIZUKU = Permission(
         id = "vflow.permission.SHIZUKU",
@@ -237,7 +246,7 @@ object PermissionManager {
     val allKnownPermissions = listOf(
         CORE, CORE_ROOT,
         ACCESSIBILITY, NOTIFICATIONS, MICROPHONE, OVERLAY, NOTIFICATION_LISTENER_SERVICE,
-        NOTIFICATION_POLICY, STORAGE, SMS, READ_PHONE_STATE, BLUETOOTH, WRITE_SETTINGS, LOCATION, SHIZUKU,
+        NOTIFICATION_POLICY, STORAGE, SMS, READ_PHONE_STATE, BLUETOOTH, WRITE_SETTINGS, LOCATION, NEARBY_WIFI, SHIZUKU,
         IGNORE_BATTERY_OPTIMIZATIONS, EXACT_ALARM, ROOT, USAGE_STATS
     )
 
@@ -263,6 +272,10 @@ object PermissionManager {
             }
             // 特殊处理通知 (Android 13+)
             if (permission.id == Manifest.permission.POST_NOTIFICATIONS && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                return true
+            }
+            // Android 13+ 才需要附近 Wi-Fi 设备权限
+            if (permission.id == Manifest.permission.NEARBY_WIFI_DEVICES && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 return true
             }
 

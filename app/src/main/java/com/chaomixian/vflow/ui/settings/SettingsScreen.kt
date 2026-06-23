@@ -29,8 +29,10 @@ import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
@@ -47,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -76,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
 import com.chaomixian.vflow.ui.common.SearchBarCard
 import com.chaomixian.vflow.ui.common.SearchEmptyStateCard
 import com.chaomixian.vflow.ui.common.matchesSearch
@@ -94,10 +98,17 @@ data class SettingsScreenActions(
     val onOpenModelConfig: () -> Unit,
     val onSetAutoCheckUpdatesEnabled: (Boolean) -> Unit,
     val onSetAllowShowOnLockScreen: (Boolean) -> Unit,
+    val onSetLocationStrategyMode: (String) -> Unit,
+    val onSetLocationUpdateIntervalMinutes: (Int) -> Unit,
+    val onSaveAmapApiKey: (String) -> Unit,
     val onSetApiEnabled: (Boolean) -> Unit,
     val onOpenApiSettings: () -> Unit,
     val onSetProgressNotificationEnabled: (Boolean) -> Unit,
     val onSetBackgroundServiceNotificationEnabled: (Boolean) -> Unit,
+    val onSaveBackgroundServiceNotificationCustomization: (String, String) -> Unit,
+    val onSelectBackgroundServiceNotificationIcon: () -> Unit,
+    val onClearBackgroundServiceNotificationIcon: () -> Unit,
+    val onResetBackgroundServiceNotificationCustomization: () -> Unit,
     val onSetForceKeepAliveEnabled: (Boolean) -> Unit,
     val onSetAutoEnableAccessibility: (Boolean) -> Unit,
     val onSetEnableTypeFilter: (Boolean) -> Unit,
@@ -142,6 +153,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showBackgroundNotificationDialog by rememberSaveable { mutableStateOf(false) }
+    var showAmapApiKeyDialog by rememberSaveable { mutableStateOf(false) }
     val normalizedQuery = remember(searchQuery) { normalizeSearchQuery(searchQuery) }
     val focusManager = LocalFocusManager.current
 
@@ -186,6 +199,25 @@ fun SettingsScreen(
     val autoCheckUpdatesSubtitle = stringResource(R.string.settings_switch_auto_check_updates_desc)
     val lockScreenTitle = stringResource(R.string.settings_switch_allow_show_on_lock_screen)
     val lockScreenSubtitle = stringResource(R.string.settings_switch_allow_show_on_lock_screen_desc)
+    val locationStrategyTitle = stringResource(R.string.settings_location_strategy_mode)
+    val locationStrategySubtitle = stringResource(R.string.settings_location_strategy_mode_desc)
+    val locationStrategyPowerSavingLabel = stringResource(R.string.settings_location_strategy_power_saving)
+    val locationStrategyAccurateLabel = stringResource(R.string.settings_location_strategy_accurate)
+    val locationIntervalTitle = stringResource(R.string.settings_location_update_interval)
+    val locationIntervalSubtitle = stringResource(R.string.settings_location_update_interval_desc)
+    val locationIntervalValueLabel = stringResource(
+        R.string.settings_location_update_interval_value,
+        uiState.locationUpdateIntervalMinutes
+    )
+    val amapApiKeyTitle = stringResource(R.string.settings_amap_api_key)
+    val amapApiKeySubtitle = stringResource(R.string.settings_amap_api_key_desc)
+    val amapApiKeyValue = stringResource(
+        if (uiState.amapApiKey.isBlank()) {
+            R.string.settings_amap_api_key_not_configured
+        } else {
+            R.string.settings_amap_api_key_configured
+        }
+    )
     val apiEnabledTitle = stringResource(R.string.settings_switch_api_enabled)
     val apiEnabledSubtitle = stringResource(R.string.settings_switch_api_enabled_desc)
     val apiSettingsTitle = stringResource(R.string.api_settings_label)
@@ -202,6 +234,13 @@ fun SettingsScreen(
     val backgroundServiceTitle = stringResource(R.string.settings_switch_background_service)
     val backgroundServiceSubtitle = stringResource(R.string.settings_switch_background_service_summary)
     val backgroundServiceInfo = stringResource(R.string.settings_switch_background_service_desc)
+    val backgroundNotificationCustomizeTitle =
+        stringResource(R.string.settings_background_notification_customize)
+    val backgroundNotificationCustomizeSubtitle =
+        stringResource(
+            R.string.settings_background_notification_customize_summary,
+            uiState.backgroundServiceNotificationTitle
+        )
     val forceKeepAliveTitle = stringResource(R.string.settings_switch_force_keep_alive)
     val forceKeepAliveSubtitle = stringResource(R.string.settings_switch_force_keep_alive_summary)
     val forceKeepAliveInfo = stringResource(R.string.settings_switch_force_keep_alive_desc)
@@ -285,10 +324,16 @@ fun SettingsScreen(
         modelConfigTitle, modelConfigSubtitle,
         autoCheckUpdatesTitle, autoCheckUpdatesSubtitle,
         lockScreenTitle, lockScreenSubtitle,
+        locationStrategyTitle, locationStrategySubtitle,
+        locationStrategyPowerSavingLabel, locationStrategyAccurateLabel,
+        locationIntervalTitle, locationIntervalSubtitle, locationIntervalValueLabel,
+        amapApiKeyTitle, amapApiKeySubtitle, amapApiKeyValue,
         apiEnabledTitle, apiEnabledSubtitle,
         apiSettingsTitle, apiSettingsSubtitle, apiStatusValue,
         progressNotificationTitle, progressNotificationSubtitle,
         backgroundServiceTitle, backgroundServiceSubtitle, backgroundServiceInfo,
+        backgroundNotificationCustomizeTitle, backgroundNotificationCustomizeSubtitle,
+        uiState.backgroundServiceNotificationTitle, uiState.backgroundServiceNotificationText,
         forceKeepAliveTitle, forceKeepAliveSubtitle, forceKeepAliveInfo,
         autoAccessibilityTitle, autoAccessibilitySubtitle, autoAccessibilityInfo,
         typeFilterTitle, typeFilterSubtitle, typeFilterInfo,
@@ -423,7 +468,7 @@ fun SettingsScreen(
                     position = SettingsGroupPosition.Bottom,
                     valueLabel = appScaleValueLabel,
                     initialSliderValue = uiState.appScale * 100f,
-                    onScaleChange = actions.onSetAppScale
+                    onValueChangeFinished = { actions.onSetAppScale(it / 100f) }
                 )
             }
         }
@@ -472,6 +517,38 @@ fun SettingsScreen(
                     checked = uiState.allowShowOnLockScreen,
                     onCheckedChange = actions.onSetAllowShowOnLockScreen
                 )
+                LocationStrategyModeRow(
+                    title = locationStrategyTitle,
+                    subtitle = locationStrategySubtitle,
+                    primaryLabel = locationStrategyPowerSavingLabel,
+                    secondaryLabel = locationStrategyAccurateLabel,
+                    selectedMode = uiState.locationStrategyMode,
+                    position = SettingsGroupPosition.Middle,
+                    onModeSelected = actions.onSetLocationStrategyMode
+                )
+                NativeSliderRow(
+                    title = locationIntervalTitle,
+                    subtitle = locationIntervalSubtitle,
+                    icon = Icons.Default.LocationOn,
+                    tone = languageTone(),
+                    position = SettingsGroupPosition.Middle,
+                    valueLabel = locationIntervalValueLabel,
+                    initialSliderValue = uiState.locationUpdateIntervalMinutes.toFloat(),
+                    valueRange = 1f..30f,
+                    steps = 28,
+                    onValueChangeFinished = {
+                        actions.onSetLocationUpdateIntervalMinutes(it.roundToInt())
+                    }
+                )
+                NativeEntryRow(
+                    title = amapApiKeyTitle,
+                    subtitle = amapApiKeySubtitle,
+                    value = amapApiKeyValue,
+                    icon = Icons.Default.LocationOn,
+                    tone = languageTone(),
+                    position = SettingsGroupPosition.Middle,
+                    onClick = { showAmapApiKeyDialog = true }
+                )
                 NativeSwitchRow(
                     title = apiEnabledTitle,
                     subtitle = apiEnabledSubtitle,
@@ -508,6 +585,20 @@ fun SettingsScreen(
                     checked = uiState.backgroundServiceNotificationEnabled,
                     onCheckedChange = actions.onSetBackgroundServiceNotificationEnabled,
                     infoText = backgroundServiceInfo
+                )
+                NativeEntryRow(
+                    title = backgroundNotificationCustomizeTitle,
+                    subtitle = backgroundNotificationCustomizeSubtitle,
+                    value = if (uiState.backgroundServiceNotificationIconPath != null) {
+                        stringResource(R.string.settings_background_notification_icon_selected_short)
+                    } else {
+                        null
+                    },
+                    icon = Icons.Default.Image,
+                    tone = accentTone(),
+                    position = SettingsGroupPosition.Middle,
+                    enabled = uiState.backgroundServiceNotificationEnabled,
+                    onClick = { showBackgroundNotificationDialog = true }
                 )
                 NativeSwitchRow(
                     title = forceKeepAliveTitle,
@@ -703,6 +794,152 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showBackgroundNotificationDialog) {
+        BackgroundServiceNotificationDialog(
+            initialTitle = uiState.backgroundServiceNotificationTitle,
+            initialText = uiState.backgroundServiceNotificationText,
+            hasIcon = uiState.backgroundServiceNotificationIconPath != null,
+            onDismiss = { showBackgroundNotificationDialog = false },
+            onSave = { title, text ->
+                actions.onSaveBackgroundServiceNotificationCustomization(title, text)
+                showBackgroundNotificationDialog = false
+            },
+            onSelectIcon = actions.onSelectBackgroundServiceNotificationIcon,
+            onClearIcon = actions.onClearBackgroundServiceNotificationIcon,
+            onReset = {
+                actions.onResetBackgroundServiceNotificationCustomization()
+                showBackgroundNotificationDialog = false
+            }
+        )
+    }
+
+    if (showAmapApiKeyDialog) {
+        AmapApiKeyDialog(
+            initialApiKey = uiState.amapApiKey,
+            onDismiss = { showAmapApiKeyDialog = false },
+            onSave = { apiKey ->
+                actions.onSaveAmapApiKey(apiKey)
+                showAmapApiKeyDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackgroundServiceNotificationDialog(
+    initialTitle: String,
+    initialText: String,
+    hasIcon: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+    onSelectIcon: () -> Unit,
+    onClearIcon: () -> Unit,
+    onReset: () -> Unit
+) {
+    var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
+    var text by rememberSaveable(initialText) { mutableStateOf(initialText) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.settings_background_notification_customize)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = title,
+                    onValueChange = { title = it },
+                    label = {
+                        Text(text = stringResource(R.string.settings_background_notification_title_label))
+                    },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = text,
+                    onValueChange = { text = it },
+                    label = {
+                        Text(text = stringResource(R.string.settings_background_notification_text_label))
+                    },
+                    minLines = 2,
+                    maxLines = 3
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = onSelectIcon,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(text = stringResource(R.string.settings_background_notification_select_icon))
+                    }
+                    FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = onClearIcon,
+                        enabled = hasIcon,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(text = stringResource(R.string.settings_background_notification_remove_icon))
+                    }
+                }
+                TextButton(onClick = onReset) {
+                    Text(text = stringResource(R.string.settings_background_notification_reset_defaults))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title, text) }) {
+                Text(text = stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AmapApiKeyDialog(
+    initialApiKey: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var apiKey by rememberSaveable(initialApiKey) { mutableStateOf(initialApiKey) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.settings_amap_api_key)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text(text = stringResource(R.string.settings_amap_api_key_input_label)) },
+                    singleLine = true
+                )
+                Text(
+                    text = stringResource(R.string.settings_amap_api_key_input_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(apiKey) }) {
+                Text(text = stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -991,7 +1228,9 @@ private fun NativeSliderRow(
     position: SettingsGroupPosition,
     valueLabel: String,
     initialSliderValue: Float,
-    onScaleChange: (Float) -> Unit
+    valueRange: ClosedFloatingPointRange<Float> = 75f..125f,
+    steps: Int = 9,
+    onValueChangeFinished: (Float) -> Unit
 ) {
     var sliderValue by remember(initialSliderValue) { mutableFloatStateOf(initialSliderValue) }
 
@@ -1015,10 +1254,10 @@ private fun NativeSliderRow(
                 .padding(start = 76.dp, end = 20.dp, bottom = 12.dp),
             value = sliderValue,
             onValueChange = { sliderValue = it },
-            valueRange = 75f..125f,
-            steps = 9,
+            valueRange = valueRange,
+            steps = steps,
             onValueChangeFinished = {
-                onScaleChange(sliderValue / 100f)
+                onValueChangeFinished(sliderValue)
             }
         )
     }
@@ -1213,6 +1452,65 @@ private fun ShellModeCard(
                         Text(
                             text = if (mode == "root") secondaryLabel else primaryLabel
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LocationStrategyModeRow(
+    title: String,
+    subtitle: String,
+    primaryLabel: String,
+    secondaryLabel: String,
+    selectedMode: String,
+    position: SettingsGroupPosition,
+    onModeSelected: (String) -> Unit
+) {
+    SettingsItemSurface(position = position) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+            ) {
+                val options = listOf(
+                    LocationTriggerPreferences.MODE_POWER_SAVING to primaryLabel,
+                    LocationTriggerPreferences.MODE_ACCURATE to secondaryLabel
+                )
+                options.forEachIndexed { index, (mode, label) ->
+                    ToggleButton(
+                        modifier = Modifier.weight(1f),
+                        checked = selectedMode == mode,
+                        onCheckedChange = { checked ->
+                            if (checked && selectedMode != mode) {
+                                onModeSelected(mode)
+                            }
+                        },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        }
+                    ) {
+                        Text(text = label)
                     }
                 }
             }

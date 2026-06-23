@@ -13,6 +13,7 @@ import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.PickerType
 import com.chaomixian.vflow.core.utils.StorageManager
+import com.chaomixian.vflow.core.workflow.GlobalVariableStore
 import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.services.ShellManager
 import com.chaomixian.vflow.ui.app_picker.AppPickerMode
@@ -20,6 +21,7 @@ import com.chaomixian.vflow.ui.app_picker.UnifiedAppPickerSheet
 import com.chaomixian.vflow.ui.overlay.RegionSelectionOverlay
 import com.chaomixian.vflow.ui.shortcut_picker.UnifiedShortcutPickerSheet
 import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.timepicker.MaterialTimePicker
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -63,6 +65,7 @@ class PickerHandler(
             PickerType.DIRECTORY -> handleDirectoryPicker(inputDef)
             PickerType.MEDIA -> handleMediaPicker(inputDef)
             PickerType.SCREEN_REGION -> handleScreenRegionPicker(inputDef)
+            PickerType.GLOBAL_VARIABLE -> handleGlobalVariablePicker(inputDef)
             PickerType.NONE -> { currentInputDef = null }
         }
     }
@@ -347,6 +350,30 @@ class PickerHandler(
                 currentInputDef = null
             }
         }
+    }
+
+    private fun handleGlobalVariablePicker(inputDef: InputDefinition) {
+        val items = GlobalVariablePickerItems.fromVariables(GlobalVariableStore.getAll(activity))
+        if (items.isEmpty()) {
+            Toast.makeText(activity, R.string.global_variable_config_empty, Toast.LENGTH_SHORT).show()
+            currentInputDef = null
+            return
+        }
+
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.picker_select_global_variable)
+            .setItems(items.map { it.label }.toTypedArray()) { _, which ->
+                val selected = items.getOrNull(which) ?: return@setItems
+                onUpdateParameters(mapOf(inputDef.id to selected.selectedValue))
+                currentInputDef = null
+            }
+            .setNegativeButton(R.string.common_cancel) { _, _ ->
+                currentInputDef = null
+            }
+            .setOnCancelListener {
+                currentInputDef = null
+            }
+            .show()
     }
 
     private var getCurrentValue: (InputDefinition) -> Any? = { null }

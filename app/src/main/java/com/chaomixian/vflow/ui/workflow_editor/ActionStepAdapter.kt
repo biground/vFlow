@@ -11,6 +11,7 @@ import android.os.Looper
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.method.LinkMovementMethod
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
@@ -34,6 +35,7 @@ import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.pill.ParameterPillSpan
 import com.chaomixian.vflow.ui.workflow_editor.pill.PillTheme
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.Collections
 
 class ActionStepAdapter(
@@ -42,15 +44,22 @@ class ActionStepAdapter(
     private val displayIndexProvider: (adapterPosition: Int, actualPosition: Int) -> Int = { _, actualPosition -> actualPosition },
     private val getAllSteps: () -> List<ActionStep> = { actionSteps },
     private val getTriggerSteps: () -> List<ActionStep> = { emptyList() },
+    private val getWorkflowTriggerConstraints: () -> List<ActionStep> = { emptyList() },
     private val isSelectionModeEnabled: () -> Boolean = { false },
     private val isStepSelected: (String) -> Boolean = { false },
     private val onStepSelectionClick: (Int) -> Unit = {},
     private val onAddTriggerClick: () -> Unit = {},
+    private val onAddWorkflowTriggerConstraintClick: () -> Unit = {},
     private val onEditTriggerClick: (position: Int, inputId: String?) -> Unit = { _, _ -> },
+    private val onTestTriggerClick: (position: Int) -> Unit = {},
     private val onDeleteTriggerClick: (position: Int) -> Unit = {},
+    private val onEditWorkflowTriggerConstraintClick: (position: Int) -> Unit = {},
+    private val onToggleWorkflowTriggerConstraintClick: (position: Int) -> Unit = {},
+    private val onDeleteWorkflowTriggerConstraintClick: (position: Int) -> Unit = {},
     private val onEditClick: (position: Int, inputId: String?) -> Unit,
     private val onDeleteClick: (position: Int) -> Unit,
     private val onDuplicateClick: (position: Int) -> Unit,
+    private val onExecuteFromStepClick: (position: Int) -> Unit,
     private val onToggleEnabledClick: (position: Int) -> Unit,
     private val onRestoreBlockClick: (position: Int) -> Unit,
     private val onInsertBelowClick: (position: Int) -> Unit,
@@ -98,7 +107,11 @@ class ActionStepAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (holder) {
-            is TriggerGroupViewHolder -> holder.bind(getTriggerSteps(), getAllSteps())
+            is TriggerGroupViewHolder -> holder.bind(
+                getTriggerSteps(),
+                getWorkflowTriggerConstraints(),
+                getAllSteps()
+            )
             is ActionStepViewHolder -> {
                 val actualPosition = getActualPosition(position) ?: return
                 val step = actionSteps[actualPosition]
@@ -157,6 +170,7 @@ class ActionStepAdapter(
         val categoryColorBar: View = cardView.findViewById(R.id.category_color_bar)
         val stepCardView: MaterialCardView = cardView.findViewById(R.id.step_card_view)
         val actionContainer: LinearLayout = cardView.findViewById(R.id.layout_step_actions)
+        val testTriggerButton: ImageButton = cardView.findViewById(R.id.button_test_trigger)
         val deleteButton: ImageButton = cardView.findViewById(R.id.button_delete_action)
         val moreButton: ImageButton = cardView.findViewById(R.id.button_more_action)
 
@@ -252,6 +266,9 @@ class ActionStepAdapter(
             contentContainer.addView(customPreview)
         }
 
+        testTriggerButton.visibility = if (!selectionModeEnabled && !isActionStep) View.VISIBLE else View.GONE
+        testTriggerButton.setOnClickListener { onTestTriggerClick(actualPosition) }
+
         deleteButton.visibility = if (selectionModeEnabled) View.GONE else if (isActionStep && isDeletable) View.GONE else if (isDeletable) View.VISIBLE else View.GONE
         deleteButton.setOnClickListener { onDelete?.invoke() }
 
@@ -260,7 +277,7 @@ class ActionStepAdapter(
             moreButton.visibility = View.VISIBLE
             deleteButton.visibility = View.GONE
         } else {
-            actionContainer.visibility = if (selectionModeEnabled) View.GONE else if (isDeletable) View.VISIBLE else View.GONE
+            actionContainer.visibility = if (selectionModeEnabled) View.GONE else View.VISIBLE
             moreButton.visibility = View.GONE
         }
 
@@ -344,16 +361,26 @@ class ActionStepAdapter(
     inner class TriggerGroupViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val titleView: TextView = itemView.findViewById(R.id.text_trigger_group_title)
         private val triggerContainer: LinearLayout = itemView.findViewById(R.id.layout_trigger_steps)
+        private val workflowTriggerConstraintsContainer: LinearLayout = itemView.findViewById(R.id.layout_workflow_trigger_constraints)
         private val addButton: Button = itemView.findViewById(R.id.button_add_trigger)
+        private val addWorkflowTriggerConstraintButton: Button = itemView.findViewById(R.id.button_add_workflow_trigger_constraint)
 
-        fun bind(triggerSteps: List<ActionStep>, allSteps: List<ActionStep>) {
+        fun bind(
+            triggerSteps: List<ActionStep>,
+            workflowTriggerConstraints: List<ActionStep>,
+            allSteps: List<ActionStep>
+        ) {
             titleView.text = itemView.context.getString(R.string.workflow_editor_trigger_group_title)
 
             triggerContainer.removeAllViews()
             val inflater = LayoutInflater.from(itemView.context)
             triggerSteps.forEachIndexed { index, step ->
                 val module = ModuleRegistry.getModule(step.moduleId) ?: return@forEachIndexed
-                val rawSummary = module.getSummary(itemView.context, step)
+                val rawSummary = TriggerConstraintUiFormatter.appendCountToSummary(
+                    summary = module.getSummary(itemView.context, step),
+                    count = step.constraints.size,
+                    countText = { itemView.context.getString(R.string.trigger_constraints_summary_count, it) }
+                )
                 val embeddedCard = inflater.inflate(R.layout.item_action_step, triggerContainer, false)
                 bindEmbeddedStepCard(
                     cardView = embeddedCard,
@@ -375,7 +402,137 @@ class ActionStepAdapter(
                 triggerContainer.addView(embeddedCard)
             }
 
+            renderWorkflowTriggerConstraints(workflowTriggerConstraints, allSteps)
+
             addButton.setOnClickListener { onAddTriggerClick() }
+            addWorkflowTriggerConstraintButton.setOnClickListener { onAddWorkflowTriggerConstraintClick() }
+        }
+
+        private fun renderWorkflowTriggerConstraints(
+            constraints: List<ActionStep>,
+            allSteps: List<ActionStep>
+        ) {
+            val context = itemView.context
+            val density = context.resources.displayMetrics.density
+            workflowTriggerConstraintsContainer.removeAllViews()
+
+            val header = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(
+                    (8 * density).toInt(),
+                    (2 * density).toInt(),
+                    (8 * density).toInt(),
+                    (2 * density).toInt()
+                )
+            }
+            header.addView(TextView(context).apply {
+                text = context.getString(R.string.workflow_trigger_constraints_title)
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
+                setTypeface(null, Typeface.BOLD)
+            })
+            header.addView(TextView(context).apply {
+                text = TriggerConstraintUiFormatter.countText(
+                    count = constraints.size,
+                    emptyText = context.getString(R.string.workflow_trigger_constraints_empty),
+                    countText = { context.getString(R.string.workflow_trigger_constraints_count, it) }
+                )
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            })
+            workflowTriggerConstraintsContainer.addView(header)
+
+            constraints.forEachIndexed { index, step ->
+                workflowTriggerConstraintsContainer.addView(
+                    createWorkflowTriggerConstraintRow(index, step, allSteps),
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = (8 * density).toInt()
+                    }
+                )
+            }
+        }
+
+        private fun createWorkflowTriggerConstraintRow(
+            index: Int,
+            step: ActionStep,
+            allSteps: List<ActionStep>
+        ): View {
+            val context = itemView.context
+            val density = context.resources.displayMetrics.density
+            val module = ModuleRegistry.getModule(step.moduleId)
+            val moduleName = module?.metadata?.getLocalizedName(context) ?: step.moduleId
+            val moduleSummary = module?.getSummary(context, step)?.takeIf { it.isNotBlank() }
+            val renderedSummary = moduleSummary?.let {
+                PillRenderer.renderDisplayText(
+                    context = context,
+                    content = it,
+                    allSteps = allSteps,
+                    style = PillRenderer.DisplayStyle.SUMMARY
+                )
+            }
+            val stateSuffix = if (step.isDisabled) " · ${context.getString(R.string.trigger_constraints_disabled_suffix)}" else ""
+
+            return LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(
+                    (12 * density).toInt(),
+                    (8 * density).toInt(),
+                    (4 * density).toInt(),
+                    (8 * density).toInt()
+                )
+                background = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).let { typedArray ->
+                    val drawable = typedArray.getDrawable(0)
+                    typedArray.recycle()
+                    drawable
+                }
+
+                val textColumn = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                textColumn.addView(TextView(context).apply {
+                    text = moduleName
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge)
+                    setTypeface(null, Typeface.BOLD)
+                })
+                textColumn.addView(TextView(context).apply {
+                    text = SpannableStringBuilder()
+                        .append(renderedSummary ?: moduleName)
+                        .append(stateSuffix)
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+
+                val enabledSwitch = MaterialSwitch(context).apply {
+                    isChecked = !step.isDisabled
+                    setOnCheckedChangeListener { _, _ ->
+                        onToggleWorkflowTriggerConstraintClick(index)
+                    }
+                }
+                val deleteButton = ImageButton(context).apply {
+                    setImageResource(R.drawable.rounded_delete_24)
+                    contentDescription = context.getString(R.string.common_delete)
+                    background = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless)).let { typedArray ->
+                        val drawable = typedArray.getDrawable(0)
+                        typedArray.recycle()
+                        drawable
+                    }
+                    setOnClickListener { onDeleteWorkflowTriggerConstraintClick(index) }
+                }
+
+                addView(textColumn)
+                addView(enabledSwitch)
+                addView(deleteButton, LinearLayout.LayoutParams(
+                    (40 * density).toInt(),
+                    (40 * density).toInt()
+                ))
+                setOnClickListener { onEditWorkflowTriggerConstraintClick(index) }
+            }
         }
     }
 
@@ -476,6 +633,7 @@ class ActionStepAdapter(
         ) {
             val popupView = LayoutInflater.from(context).inflate(R.layout.popup_step_actions, null, false)
             val toggleEnabledButton: ImageButton = popupView.findViewById(R.id.button_toggle_step_enabled)
+            val executeFromHereButton: ImageButton = popupView.findViewById(R.id.button_execute_from_here_action)
             val restoreButton: ImageButton = popupView.findViewById(R.id.button_restore_block_action)
             val insertBelowButton: ImageButton = popupView.findViewById(R.id.button_insert_below_action)
             val duplicateButton: ImageButton = popupView.findViewById(R.id.button_duplicate_action)
@@ -502,6 +660,13 @@ class ActionStepAdapter(
             toggleEnabledButton.contentDescription = context.getString(
                 if (isEffectivelyDisabled) R.string.desc_enable_action else R.string.desc_disable_action
             )
+
+            tintPopupButton(
+                button = executeFromHereButton,
+                backgroundColor = primaryContainer,
+                iconColor = onPrimaryContainer
+            )
+            executeFromHereButton.contentDescription = context.getString(R.string.desc_execute_from_here_action)
 
             tintPopupButton(
                 button = restoreButton,
@@ -550,6 +715,12 @@ class ActionStepAdapter(
                 if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
                     popupWindow.dismiss()
                     onToggleEnabledClick(actualPosition)
+                }
+            }
+            executeFromHereButton.setOnClickListener {
+                if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                    popupWindow.dismiss()
+                    onExecuteFromStepClick(actualPosition)
                 }
             }
             restoreButton.setOnClickListener {

@@ -35,12 +35,14 @@ object TriggerHandlerRegistry {
         register(IntervalTriggerModule().id) { IntervalTriggerHandler() }
         register(BatteryTriggerModule().id) { BatteryTriggerHandler() }
         register(PowerTriggerModule().id) { PowerTriggerHandler() }
+        register(ShizukuStoppedTriggerModule().id) { ShizukuStoppedTriggerHandler() }
         register(ScreenTriggerModule().id) { ScreenTriggerHandler() }
         register(WifiTriggerModule().id) { WifiTriggerHandler() }
         register(BluetoothTriggerModule().id) { BluetoothTriggerHandler() }
         register(SmsTriggerModule().id) { SmsTriggerHandler() }
         register(CallTriggerModule().id) { CallTriggerHandler() }
         register(NotificationTriggerModule().id) { NotificationTriggerHandler() }
+        register(GlobalVariableTriggerModule().id) { GlobalVariableTriggerHandler() }
         register(ElementTriggerModule().id) { ElementTriggerHandler() }
         register(GKDTriggerModule().id) { GKDTriggerHandler() }
         register(LocationTriggerModule().id) { LocationTriggerHandler() }

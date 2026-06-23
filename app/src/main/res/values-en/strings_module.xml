@@ -8,6 +8,7 @@
     <string name="category_data">Data Processing</string>
     <string name="category_ui">UI Control</string>
     <string name="category_trigger">Triggers</string>
+    <string name="category_constraint">Constraints</string>
     <string name="category_template">Templates</string>
     <string name="category_feishu">Feishu</string>
     <string name="category_app_integration">App Integrations</string>
@@ -401,6 +402,41 @@
     <string name="option_vflow_data_input_type_time">Time</string>
     <string name="option_vflow_data_input_type_date">Date</string>
 
+    <!-- vflow.device.dialog_alert -->
+    <string name="module_vflow_device_dialog_alert_name">Dialog Alert</string>
+    <string name="module_vflow_device_dialog_alert_desc">Show a dialog with custom buttons and return the selected button.</string>
+    <string name="param_vflow_device_dialog_alert_title_name">Title</string>
+    <string name="param_vflow_device_dialog_alert_message_name">Message</string>
+    <string name="param_vflow_device_dialog_alert_buttons_name">Buttons</string>
+    <string name="param_vflow_device_dialog_alert_enable_timeout_name">Enable Timeout</string>
+    <string name="param_vflow_device_dialog_alert_timeout_seconds_name">Timeout (Seconds)</string>
+    <string name="param_vflow_device_dialog_alert_timeout_default_index_name">Default Button Index on Timeout</string>
+    <string name="param_vflow_device_dialog_alert_dismiss_on_touch_outside_name">Dismiss on Outside Touch</string>
+    <string name="output_vflow_device_dialog_alert_selected_index_name">Selected Button Index</string>
+    <string name="output_vflow_device_dialog_alert_selected_text_name">Selected Button Text</string>
+    <string name="summary_vflow_device_dialog_alert_prefix">Dialog Alert: </string>
+    <string name="msg_vflow_device_dialog_alert_waiting">Waiting for button selection...</string>
+    <string name="overlay_ui_dialog_alert_timeout_notice">Automatically selects %2$s in %1$d seconds.</string>
+    <string name="error_vflow_device_dialog_alert_timeout_invalid">Timeout must be greater than 0 seconds.</string>
+    <string name="error_vflow_device_dialog_alert_timeout_index_invalid">Invalid default button index for timeout.</string>
+    <string name="error_vflow_device_dialog_alert_timeout_index_invalid_desc">Enter a zero-based index within the button range.</string>
+
+    <!-- vflow.device.list_selection -->
+    <string name="module_vflow_device_list_selection_name">List Selection</string>
+    <string name="module_vflow_device_list_selection_desc">Show a list and return the selected item.</string>
+    <string name="param_vflow_device_list_selection_title_name">Title</string>
+    <string name="param_vflow_device_list_selection_items_name">Items</string>
+    <string name="output_vflow_device_list_selection_selected_index_name">Selected Item Index</string>
+    <string name="output_vflow_device_list_selection_selected_text_name">Selected Item Text</string>
+    <string name="summary_vflow_device_list_selection_prefix">List Selection: </string>
+    <string name="msg_vflow_device_list_selection_waiting">Waiting for list selection...</string>
+    <string name="error_vflow_device_user_choice_service_missing">Service missing</string>
+    <string name="error_vflow_device_user_choice_service_missing_desc">Unable to get UI service to request a user choice.</string>
+    <string name="error_vflow_device_user_choice_empty_options">No options</string>
+    <string name="error_vflow_device_user_choice_empty_options_desc">Configure at least one button or list item.</string>
+    <string name="error_vflow_device_user_choice_cancelled">User cancelled</string>
+    <string name="error_vflow_device_user_choice_cancelled_desc">The user cancelled the selection.</string>
+
     <!-- vflow.device.speech_to_text -->
     <string name="module_vflow_device_speech_to_text_name">Speech to Text</string>
     <string name="module_vflow_device_speech_to_text_desc">Show a hold-to-talk overlay and transcribe speech to text in real time.</string>
@@ -693,6 +729,13 @@
     <string name="option_vflow_trigger_power_connected">Connected</string>
     <string name="option_vflow_trigger_power_disconnected">Disconnected</string>
 
+    <!-- vflow.trigger.shizuku_stopped -->
+    <string name="module_vflow_trigger_shizuku_stopped_name">Shizuku Stopped</string>
+    <string name="module_vflow_trigger_shizuku_stopped_desc">Trigger workflow when Shizuku was available and then becomes unavailable</string>
+    <string name="summary_vflow_trigger_shizuku_stopped">Trigger when Shizuku becomes unavailable</string>
+    <string name="output_vflow_trigger_shizuku_stopped_reason_name">Unavailable Reason</string>
+    <string name="output_vflow_trigger_shizuku_stopped_checked_at_name">Checked At</string>
+
     <!-- vflow.trigger.screen -->
     <string name="module_vflow_trigger_screen_name">Screen Trigger</string>
     <string name="module_vflow_trigger_screen_desc">Trigger workflow when the screen turns on, unlocks, or turns off</string>
@@ -797,6 +840,16 @@
     <string name="summary_vflow_trigger_notification_suffix"> notification</string>
     <string name="msg_vflow_trigger_notification_received">Notification received</string>
 
+    <!-- vflow.trigger.global_variable -->
+    <string name="module_vflow_trigger_global_variable_name">Global Variable Changed</string>
+    <string name="module_vflow_trigger_global_variable_desc">Triggers the workflow when the specified global variable changes.</string>
+    <string name="param_vflow_trigger_global_variable_variable_name_name">Global Variable Name</string>
+    <string name="output_vflow_trigger_global_variable_variable_name_name">Variable Name</string>
+    <string name="output_vflow_trigger_global_variable_old_value_name">Old Value</string>
+    <string name="output_vflow_trigger_global_variable_new_value_name">New Value</string>
+    <string name="summary_vflow_trigger_global_variable_prefix">Global variable changed:</string>
+    <string name="msg_vflow_trigger_global_variable_triggered">Global variable trigger fired</string>
+
     <!-- vflow.trigger.element -->
     <string name="module_vflow_trigger_element_name">Element Trigger</string>
     <string name="module_vflow_trigger_element_desc">Trigger workflow when UI element matching the selector appears</string>
@@ -854,18 +907,42 @@
     <string name="param_vflow_trigger_wifi_connection_event_name">Event</string>
     <string name="param_vflow_trigger_wifi_network_target_name">Network</string>
     <string name="param_vflow_trigger_wifi_state_event_name">Event</string>
+    <string name="param_vflow_trigger_wifi_signal_ssid_name">SSID</string>
+    <string name="param_vflow_trigger_wifi_signal_mode_name">Monitoring Mode</string>
+    <string name="param_vflow_trigger_wifi_signal_condition_name">Trigger Condition</string>
+    <string name="param_vflow_trigger_wifi_signal_level_threshold_name">Signal Level</string>
+    <string name="param_vflow_trigger_wifi_signal_cooldown_seconds_name">Cooldown</string>
+    <string name="param_vflow_trigger_wifi_precise_scan_interval_minutes_name">Precise Scan Interval</string>
     <string name="output_vflow_trigger_wifi_ssid_name">Network SSID</string>
     <string name="output_vflow_trigger_wifi_bssid_name">Network BSSID</string>
+    <string name="output_vflow_trigger_wifi_rssi_name">RSSI</string>
+    <string name="output_vflow_trigger_wifi_signal_level_name">Signal Level</string>
+    <string name="output_vflow_trigger_wifi_previous_signal_level_name">Previous Signal Level</string>
+    <string name="output_vflow_trigger_wifi_is_visible_name">Is Visible</string>
+    <string name="output_vflow_trigger_wifi_previous_is_visible_name">Previously Visible</string>
+    <string name="output_vflow_trigger_wifi_scan_mode_name">Scan Mode</string>
+    <string name="output_vflow_trigger_wifi_scan_source_name">Scan Source</string>
     <string name="summary_vflow_trigger_wifi_connection_prefix">When</string>
     <string name="summary_vflow_trigger_wifi_any_wifi">any Wi-Fi</string>
     <string name="summary_vflow_trigger_wifi_state_prefix">When Wi-Fi</string>
+    <string name="summary_vflow_trigger_wifi_signal_prefix">When</string>
+    <string name="summary_vflow_trigger_wifi_signal_missing_ssid">SSID not set</string>
+    <string name="summary_vflow_trigger_wifi_signal_level_suffix">level</string>
     <string name="msg_vflow_trigger_wifi_triggered">Wi-Fi event triggered</string>
     <string name="option_vflow_trigger_wifi_type_connection">Network Connection</string>
     <string name="option_vflow_trigger_wifi_type_state">Wi-Fi State</string>
+    <string name="option_vflow_trigger_wifi_type_signal">Signal Change</string>
     <string name="option_vflow_trigger_wifi_connection_connected">Connect to</string>
     <string name="option_vflow_trigger_wifi_connection_disconnected">Disconnect from</string>
     <string name="option_vflow_trigger_wifi_state_on">Turned On</string>
     <string name="option_vflow_trigger_wifi_state_off">Turned Off</string>
+    <string name="option_vflow_trigger_wifi_signal_mode_passive">Passive</string>
+    <string name="option_vflow_trigger_wifi_signal_mode_precise">Precise</string>
+    <string name="option_vflow_trigger_wifi_signal_condition_any_change">Signal level changes</string>
+    <string name="option_vflow_trigger_wifi_signal_condition_level_at_least">Strength reaches at least</string>
+    <string name="option_vflow_trigger_wifi_signal_condition_level_at_most">Strength drops to at most</string>
+    <string name="option_vflow_trigger_wifi_signal_condition_became_visible">Becomes visible</string>
+    <string name="option_vflow_trigger_wifi_signal_condition_became_invisible">Becomes invisible</string>
 
     <!-- vflow.trigger.location -->
     <string name="module_vflow_trigger_location_name">Location Trigger</string>
@@ -2436,17 +2513,31 @@
     <!-- vflow.core.bluetooth -->
     <string name="module_vflow_core_bluetooth_name">Bluetooth Control</string>
     <string name="module_vflow_core_bluetooth_state_name">Get Bluetooth State</string>
+    <string name="module_vflow_core_bluetooth_device_connected_name">Check Bluetooth Device Connection</string>
+    <string name="module_vflow_core_bluetooth_switch_device_name">Switch Bluetooth Device</string>
     <string name="module_vflow_core_bluetooth_desc">Use vFlow Core to control Bluetooth state (on/off/toggle).</string>
     <string name="module_vflow_core_bluetooth_state_desc">Use vFlow Core to read current Bluetooth switch state.</string>
+    <string name="module_vflow_core_bluetooth_device_connected_desc">Use vFlow Core to check whether a paired Bluetooth device is currently connected.</string>
+    <string name="module_vflow_core_bluetooth_switch_device_desc">Use vFlow Core to try connecting and switching to a paired Bluetooth device.</string>
     <string name="param_vflow_core_bluetooth_action_name">Action</string>
     <string name="param_vflow_core_bluetooth_device_name">Device Address</string>
+    <string name="param_vflow_core_bluetooth_device_identifier_name">Device Name or Address</string>
+    <string name="param_vflow_core_bluetooth_disconnect_others_name">Disconnect Other Devices</string>
     <string name="param_vflow_core_bluetooth_state_name">State</string>
+    <string name="hint_vflow_core_bluetooth_device_identifier">Enter paired device name or MAC address</string>
     <string name="output_vflow_core_bluetooth_state_enabled_name">Bluetooth State</string>
     <string name="output_vflow_core_bluetooth_enabled_name">State After Toggle</string>
     <string name="output_vflow_core_bluetooth_success_name">Success</string>
+    <string name="output_vflow_core_bluetooth_device_connected_name">Connected</string>
+    <string name="output_vflow_core_bluetooth_device_name_name">Device Name</string>
+    <string name="output_vflow_core_bluetooth_device_address_name">Device Address</string>
+    <string name="output_vflow_core_bluetooth_device_profiles_name">Profiles</string>
+    <string name="output_vflow_core_bluetooth_device_error_name">Error</string>
     <string name="summary_vflow_core_bluetooth">Bluetooth </string>
     <string name="summary_vflow_core_bluetooth_suffix">Bluetooth</string>
     <string name="summary_vflow_core_bluetooth_state">Get Bluetooth State</string>
+    <string name="summary_vflow_core_bluetooth_device_connected">Check Bluetooth device </string>
+    <string name="summary_vflow_core_bluetooth_switch_device">Switch to Bluetooth device </string>
     <string name="error_vflow_core_bluetooth_failed">vFlow Core Bluetooth operation failed</string>
     <string name="error_vflow_core_bluetooth_invalid_action">Unknown action type: %1$s</string>
     <string name="msg_vflow_core_bluetooth_enabling">Enabling Bluetooth via vFlow Core...</string>
@@ -2458,6 +2549,8 @@
     <string name="msg_vflow_core_bluetooth_state_disabled">Disabled</string>
     <string name="msg_vflow_core_bluetooth_state_enabled">Enabled</string>
     <string name="msg_vflow_core_bluetooth_state_reading">Reading Bluetooth state via vFlow Core...</string>
+    <string name="msg_vflow_core_bluetooth_device_checking">Checking Bluetooth device %1$s...</string>
+    <string name="msg_vflow_core_bluetooth_device_switching">Trying to switch to Bluetooth device %1$s...</string>
     <string name="option_vflow_core_bluetooth_enable">Enable</string>
     <string name="option_vflow_core_bluetooth_disable">Disable</string>
     <string name="option_vflow_core_bluetooth_toggle">Toggle</string>
@@ -2941,6 +3034,21 @@
     <string name="option_vflow_system_screen_rotation_landscape_left">Landscape Left</string>
     <string name="option_vflow_system_screen_rotation_portrait_upside_down">Portrait Upside Down</string>
     <string name="option_vflow_system_screen_rotation_landscape_right">Landscape Right</string>
+
+    <!-- vflow.system.vibration_mode -->
+    <string name="module_vflow_system_vibration_mode_name">Vibration Mode</string>
+    <string name="module_vflow_system_vibration_mode_desc">Turn Android ringer vibration mode on, off, or toggle it.</string>
+    <string name="param_vflow_system_vibration_mode_action_name">Action</string>
+    <string name="output_vflow_system_vibration_mode_success_name">Success</string>
+    <string name="output_vflow_system_vibration_mode_enabled_name">Vibration Mode Enabled</string>
+    <string name="option_vflow_system_vibration_mode_toggle">Toggle</string>
+    <string name="option_vflow_system_vibration_mode_on">On</string>
+    <string name="option_vflow_system_vibration_mode_off">Off</string>
+    <string name="error_vflow_system_vibration_mode_permission_denied">No permission to change vibration mode</string>
+    <string name="error_vflow_system_vibration_mode_failed">Failed to set vibration mode</string>
+    <string name="error_vflow_system_vibration_mode_unknown">Unknown error occurred</string>
+    <string name="msg_vflow_system_vibration_mode_setting">Setting vibration mode: %1$s...</string>
+    <string name="msg_vflow_system_vibration_mode_completed">Vibration mode updated</string>
 
     <!-- vflow.device.vibration -->
     <string name="module_vflow_device_vibration_name">Vibration</string>

@@ -9,8 +9,11 @@ import com.chaomixian.vflow.core.locale.LocaleManager
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.telemetry.TelemetryManager
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
+import com.chaomixian.vflow.core.workflow.module.triggers.AmapApiKeyPreferences
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
 import com.chaomixian.vflow.data.update.UpdateChecker
 import com.chaomixian.vflow.data.update.UpdateInfo
+import com.chaomixian.vflow.services.BackgroundServiceNotificationPreferences
 import com.chaomixian.vflow.services.ShellManager
 import com.chaomixian.vflow.ui.common.AppearanceManager
 import com.chaomixian.vflow.ui.common.OverlayUiPreferences
@@ -31,6 +34,9 @@ data class SettingsUiState(
     val appScale: Float = AppearanceManager.DEFAULT_APP_SCALE,
     val progressNotificationEnabled: Boolean = true,
     val backgroundServiceNotificationEnabled: Boolean = true,
+    val backgroundServiceNotificationTitle: String = "",
+    val backgroundServiceNotificationText: String = "",
+    val backgroundServiceNotificationIconPath: String? = null,
     val forceKeepAliveEnabled: Boolean = false,
     val autoEnableAccessibility: Boolean = false,
     val enableTypeFilter: Boolean = false,
@@ -41,6 +47,9 @@ data class SettingsUiState(
     val defaultRetryCount: Int = ActionStepExecutionSettings.DEFAULT_RETRY_COUNT,
     val defaultRetryIntervalMillis: Long = ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS,
     val allowShowOnLockScreen: Boolean = false,
+    val locationStrategyMode: String = LocationTriggerPreferences.DEFAULT_STRATEGY_MODE,
+    val locationUpdateIntervalMinutes: Int = LocationTriggerPreferences.DEFAULT_INTERVAL_MINUTES,
+    val amapApiKey: String = "",
     val defaultShellMode: String = "shizuku",
     val loggingEnabled: Boolean = false,
     val telemetryEnabled: Boolean = false,
@@ -58,6 +67,7 @@ class SettingsViewModel : ViewModel() {
     fun refresh(context: Context, refreshUpdateInfo: Boolean = false) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val autoCheckUpdatesEnabled = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES_ENABLED, true)
+        val backgroundNotificationSettings = BackgroundServiceNotificationPreferences.read(context)
         _uiState.update {
             it.copy(
                 updateInfo = if (autoCheckUpdatesEnabled) it.updateInfo else null,
@@ -77,6 +87,9 @@ class SettingsViewModel : ViewModel() {
                     KEY_BACKGROUND_SERVICE_NOTIFICATION_ENABLED,
                     true
                 ),
+                backgroundServiceNotificationTitle = backgroundNotificationSettings.title,
+                backgroundServiceNotificationText = backgroundNotificationSettings.text,
+                backgroundServiceNotificationIconPath = backgroundNotificationSettings.iconPath,
                 forceKeepAliveEnabled = prefs.getBoolean(KEY_FORCE_KEEP_ALIVE_ENABLED, false),
                 autoEnableAccessibility = prefs.getBoolean(KEY_AUTO_ENABLE_ACCESSIBILITY, false),
                 enableTypeFilter = prefs.getBoolean(KEY_ENABLE_TYPE_FILTER, false),
@@ -94,6 +107,9 @@ class SettingsViewModel : ViewModel() {
                     ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS
                 ),
                 allowShowOnLockScreen = OverlayUiPreferences.isShowOnLockScreenAllowed(context),
+                locationStrategyMode = LocationTriggerPreferences.getStrategyMode(context),
+                locationUpdateIntervalMinutes = LocationTriggerPreferences.getIntervalMinutes(context),
+                amapApiKey = AmapApiKeyPreferences.getApiKey(context),
                 defaultShellMode = prefs.getString(
                     KEY_DEFAULT_SHELL_MODE,
                     DEFAULT_SHELL_MODE
@@ -163,6 +179,43 @@ class SettingsViewModel : ViewModel() {
         _uiState.update { it.copy(backgroundServiceNotificationEnabled = enabled) }
     }
 
+    fun setBackgroundServiceNotificationContent(
+        context: Context,
+        title: String,
+        text: String
+    ) {
+        BackgroundServiceNotificationPreferences.saveText(context, title, text)
+        val settings = BackgroundServiceNotificationPreferences.read(context)
+        _uiState.update {
+            it.copy(
+                backgroundServiceNotificationTitle = settings.title,
+                backgroundServiceNotificationText = settings.text,
+                backgroundServiceNotificationIconPath = settings.iconPath
+            )
+        }
+    }
+
+    fun refreshBackgroundServiceNotificationSettings(context: Context) {
+        val settings = BackgroundServiceNotificationPreferences.read(context)
+        _uiState.update {
+            it.copy(
+                backgroundServiceNotificationTitle = settings.title,
+                backgroundServiceNotificationText = settings.text,
+                backgroundServiceNotificationIconPath = settings.iconPath
+            )
+        }
+    }
+
+    fun clearBackgroundServiceNotificationIcon(context: Context) {
+        BackgroundServiceNotificationPreferences.clearIcon(context)
+        refreshBackgroundServiceNotificationSettings(context)
+    }
+
+    fun resetBackgroundServiceNotificationCustomization(context: Context) {
+        BackgroundServiceNotificationPreferences.reset(context)
+        refreshBackgroundServiceNotificationSettings(context)
+    }
+
     fun setForceKeepAliveEnabled(context: Context, enabled: Boolean) = editPref(context) {
         putBoolean(KEY_FORCE_KEEP_ALIVE_ENABLED, enabled)
         _uiState.update { it.copy(forceKeepAliveEnabled = enabled) }
@@ -214,6 +267,28 @@ class SettingsViewModel : ViewModel() {
     fun setAllowShowOnLockScreen(context: Context, enabled: Boolean) = editPref(context) {
         putBoolean(OverlayUiPreferences.KEY_ALLOW_SHOW_ON_LOCK_SCREEN, enabled)
         _uiState.update { it.copy(allowShowOnLockScreen = enabled) }
+    }
+
+    fun setLocationUpdateIntervalMinutes(context: Context, minutes: Int) {
+        LocationTriggerPreferences.setIntervalMinutes(context, minutes)
+        _uiState.update {
+            it.copy(
+                locationUpdateIntervalMinutes =
+                    LocationTriggerPreferences.normalizeIntervalMinutes(minutes)
+            )
+        }
+    }
+
+    fun setLocationStrategyMode(context: Context, mode: String) {
+        LocationTriggerPreferences.setStrategyMode(context, mode)
+        _uiState.update {
+            it.copy(locationStrategyMode = LocationTriggerPreferences.normalizeStrategyMode(mode))
+        }
+    }
+
+    fun setAmapApiKey(context: Context, apiKey: String) {
+        AmapApiKeyPreferences.setApiKey(context, apiKey)
+        _uiState.update { it.copy(amapApiKey = AmapApiKeyPreferences.getApiKey(context)) }
     }
 
     fun setDefaultShellMode(context: Context, mode: String) = editPref(context) {

@@ -68,6 +68,9 @@ import com.chaomixian.vflow.core.locale.toast
 import com.chaomixian.vflow.core.logging.LogEntry
 import com.chaomixian.vflow.core.logging.LogManager
 import com.chaomixian.vflow.core.logging.LogStatus
+import com.chaomixian.vflow.core.logging.LocationTriggerLogEntry
+import com.chaomixian.vflow.core.logging.LocationTriggerLogLevel
+import com.chaomixian.vflow.core.logging.LocationTriggerLogManager
 import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.workflow.WorkflowManager
 import com.chaomixian.vflow.core.workflow.model.Workflow
@@ -85,6 +88,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val LOCATION_LOG_REFRESH_INTERVAL_MILLIS = 3000L
+
 private data class HomeUiState(
     val totalWorkflowCount: Int = 0,
     val autoWorkflowCount: Int = 0,
@@ -98,6 +103,8 @@ private data class HomeUiState(
     val quickWorkflows: List<Workflow> = emptyList(),
     val recentLogs: List<LogEntry> = emptyList(),
     val allLogs: List<LogEntry> = emptyList(),
+    val recentLocationTriggerLogs: List<LocationTriggerLogEntry> = emptyList(),
+    val allLocationTriggerLogs: List<LocationTriggerLogEntry> = emptyList(),
 )
 
 @androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,9 +122,12 @@ fun HomeScreen(
     var pendingWorkflowId by rememberSaveable { mutableStateOf<String?>(null) }
     var coreStatusRefreshJob by remember { mutableStateOf<Job?>(null) }
     var permissionHealthRefreshJob by remember { mutableStateOf<Job?>(null) }
+    var locationLogRefreshJob by remember { mutableStateOf<Job?>(null) }
     var logSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var locationLogSheetVisible by rememberSaveable { mutableStateOf(false) }
     var selectedLog by remember { mutableStateOf<LogEntry?>(null) }
     val logSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val locationLogSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -141,6 +151,23 @@ fun HomeScreen(
                 quickWorkflows = snapshot.quickWorkflows,
                 recentLogs = snapshot.recentLogs,
                 allLogs = snapshot.allLogs,
+                recentLocationTriggerLogs = snapshot.recentLocationTriggerLogs,
+                allLocationTriggerLogs = snapshot.allLocationTriggerLogs,
+            )
+        }
+    }
+
+    fun refreshLocationTriggerLogs() {
+        coroutineScope.launch {
+            val recentLogs = withContext(Dispatchers.IO) {
+                LocationTriggerLogManager.getRecentLogs(5)
+            }
+            val allLogs = withContext(Dispatchers.IO) {
+                LocationTriggerLogManager.getAllLogs()
+            }
+            uiState = uiState.copy(
+                recentLocationTriggerLogs = recentLogs,
+                allLocationTriggerLogs = allLogs,
             )
         }
     }
@@ -214,12 +241,33 @@ fun HomeScreen(
         }
     }
 
+    fun startLocationLogAutoRefresh() {
+        locationLogRefreshJob?.cancel()
+        locationLogRefreshJob = coroutineScope.launch {
+            while (true) {
+                delay(LOCATION_LOG_REFRESH_INTERVAL_MILLIS)
+                val recentLogs = withContext(Dispatchers.IO) {
+                    LocationTriggerLogManager.getRecentLogs(5)
+                }
+                val allLogs = withContext(Dispatchers.IO) {
+                    LocationTriggerLogManager.getAllLogs()
+                }
+                uiState = uiState.copy(
+                    recentLocationTriggerLogs = recentLogs,
+                    allLocationTriggerLogs = allLogs,
+                )
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         ExecutionStateBus.stateFlow.collectLatest {
             executionStateVersion++
             uiState = uiState.copy(
                 recentLogs = LogManager.getRecentLogs(5),
                 allLogs = LogManager.getAllLogs(),
+                recentLocationTriggerLogs = LocationTriggerLogManager.getRecentLogs(5),
+                allLocationTriggerLogs = LocationTriggerLogManager.getAllLogs(),
             )
         }
     }
@@ -229,9 +277,11 @@ fun HomeScreen(
             refreshAll()
             startCoreStatusAutoRefresh()
             startPermissionHealthAutoRefresh()
+            startLocationLogAutoRefresh()
         } else {
             coreStatusRefreshJob?.cancel()
             permissionHealthRefreshJob?.cancel()
+            locationLogRefreshJob?.cancel()
         }
     }
 
@@ -241,10 +291,17 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(locationLogSheetVisible) {
+        if (locationLogSheetVisible && locationLogSheetState.hasPartiallyExpandedState) {
+            locationLogSheetState.partialExpand()
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             coreStatusRefreshJob?.cancel()
             permissionHealthRefreshJob?.cancel()
+            locationLogRefreshJob?.cancel()
         }
     }
 
@@ -321,6 +378,21 @@ fun HomeScreen(
                 }
             }
 
+            item {
+                SectionCard(
+                    title = stringResource(R.string.home_location_trigger_logs),
+                    onClick = {
+                        refreshLocationTriggerLogs()
+                        locationLogSheetVisible = true
+                    },
+                ) {
+                    LocationTriggerLogsList(
+                        logs = uiState.recentLocationTriggerLogs,
+                        emptyText = stringResource(R.string.home_location_trigger_logs_empty),
+                    )
+                }
+            }
+
             if (uiState.quickWorkflows.isNotEmpty()) {
                 item {
                     SectionCard(
@@ -377,6 +449,25 @@ fun HomeScreen(
             }
         }
 
+        if (locationLogSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = { locationLogSheetVisible = false },
+                sheetState = locationLogSheetState,
+            ) {
+                LocationTriggerLogViewerBottomSheet(
+                    logs = uiState.allLocationTriggerLogs,
+                    onClearLogs = {
+                        LocationTriggerLogManager.clearLogs()
+                        uiState = uiState.copy(
+                            recentLocationTriggerLogs = emptyList(),
+                            allLocationTriggerLogs = emptyList(),
+                        )
+                        context.toast(context.getString(R.string.settings_toast_logs_cleared))
+                    },
+                )
+            }
+        }
+
         selectedLog?.let { log ->
             LogDetailDialog(
                 log = log,
@@ -402,6 +493,8 @@ private data class WorkflowSnapshot(
     val quickWorkflows: List<Workflow>,
     val recentLogs: List<LogEntry>,
     val allLogs: List<LogEntry>,
+    val recentLocationTriggerLogs: List<LocationTriggerLogEntry>,
+    val allLocationTriggerLogs: List<LocationTriggerLogEntry>,
 )
 
 private data class CoreStateSnapshot(
@@ -425,6 +518,8 @@ private suspend fun loadWorkflowSnapshot(
         quickWorkflows = quickWorkflows,
         recentLogs = LogManager.getRecentLogs(5),
         allLogs = LogManager.getAllLogs(),
+        recentLocationTriggerLogs = LocationTriggerLogManager.getRecentLogs(5),
+        allLocationTriggerLogs = LocationTriggerLogManager.getAllLogs(),
     )
 }
 
@@ -758,6 +853,31 @@ private fun RecentLogsList(
 }
 
 @Composable
+private fun LocationTriggerLogsList(
+    logs: List<LocationTriggerLogEntry>,
+    emptyText: String,
+) {
+    Column {
+        if (logs.isEmpty()) {
+            Text(
+                text = emptyText,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@Column
+        }
+
+        logs.forEachIndexed { index, log ->
+            LocationTriggerLogRow(log = log, maxMessageLines = 2)
+            if (index < logs.lastIndex) {
+                SectionDivider()
+            }
+        }
+    }
+}
+
+@Composable
 private fun QuickExecuteList(
     workflows: List<Workflow>,
     executionStateVersion: Int,
@@ -786,6 +906,88 @@ private fun SectionDivider() {
             .height(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     )
+}
+
+@Composable
+private fun LocationTriggerLogViewerBottomSheet(
+    logs: List<LocationTriggerLogEntry>,
+    onClearLogs: () -> Unit,
+) {
+    var showClearConfirmDialog by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.home_location_trigger_logs),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            FilledTonalButton(
+                onClick = { showClearConfirmDialog = true },
+                enabled = logs.isNotEmpty(),
+            ) {
+                Text(text = stringResource(R.string.settings_button_clear_logs))
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (logs.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.home_location_trigger_logs_empty),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                itemsIndexed(logs, key = { _, log -> "${log.timestamp}-${log.message}" }) { index, log ->
+                    LocationTriggerLogRow(log = log, maxMessageLines = 4)
+                    if (index < logs.lastIndex) {
+                        SectionDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClearConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmDialog = false },
+            title = {
+                Text(text = stringResource(R.string.home_location_logs_clear_confirm_title))
+            },
+            text = {
+                Text(text = stringResource(R.string.home_location_logs_clear_confirm_message))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearLogs()
+                        showClearConfirmDialog = false
+                    }
+                ) {
+                    Text(text = stringResource(R.string.settings_button_clear_logs))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmDialog = false }) {
+                    Text(text = stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1016,6 +1218,70 @@ private fun LogRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+private fun LocationTriggerLogRow(
+    log: LocationTriggerLogEntry,
+    maxMessageLines: Int,
+) {
+    val levelColor = when (log.level) {
+        LocationTriggerLogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
+        LocationTriggerLogLevel.INFO -> MaterialTheme.colorScheme.primary
+        LocationTriggerLogLevel.WARNING -> MaterialTheme.colorScheme.tertiary
+        LocationTriggerLogLevel.ERROR -> MaterialTheme.colorScheme.error
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.rounded_location_on_24),
+            contentDescription = null,
+            tint = levelColor,
+            modifier = Modifier.size(24.dp)
+        )
+        Column(
+            modifier = Modifier
+                .padding(start = 20.dp)
+                .weight(1f)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = log.level.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = levelColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = DateUtils.getRelativeTimeSpanString(
+                        log.timestamp,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS
+                    ).toString(),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = log.message,
+                modifier = Modifier.padding(top = 2.dp),
+                maxLines = maxMessageLines,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
