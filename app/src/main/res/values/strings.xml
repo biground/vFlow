@@ -1489,4 +1489,6 @@
     <string name="global_variable_config_invalid_value">变量值不合法</string>
     <string name="global_variable_config_delete_confirm_title">删除全局变量</string>
     <string name="global_variable_config_delete_confirm_message">确定删除全局变量“%1$s”吗？</string>
+    <string name="permission_name_calendar">日历权限</string>
+    <string name="permission_desc_calendar">用于读取日历日程，以便在工作流中查找待提醒事项。</string>
 </resources>

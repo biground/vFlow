@@ -208,6 +208,7 @@ object ModuleRegistry {
         register(WakeAndUnlockScreenModule(), context)
         register(SleepScreenModule(), context)
         register(ReadSmsModule(), context)
+        register(CalendarEventReminderModule(), context)
         register(FindNotificationModule(), context)
         register(RemoveNotificationModule(), context)
         register(GetAppUsageStatsModule(), context)
