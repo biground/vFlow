@@ -124,7 +124,7 @@ class WorkflowJsonImportParser(
             tags = data.getStringList("tags") ?: meta?.getStringList("tags") ?: emptyList(),
             maxExecutionTime = data.getInt("maxExecutionTime"),
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(data.getString("reentryBehavior"))
-        )
+        ).withTriggerConstraints(data.getActionSteps("triggerConstraints") ?: emptyList())
         return sanitizeWorkflow(workflow)
     }
 
@@ -145,6 +145,7 @@ class WorkflowJsonImportParser(
         val homepage: String? = workflow.homepage
         val tags: List<String>? = workflow.tags
         val triggers: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggers
+        val triggerConstraints: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.triggerConstraints
         val steps: List<com.chaomixian.vflow.core.workflow.model.ActionStep>? = workflow.steps
         val reentryBehavior: WorkflowReentryBehavior? = workflow.reentryBehavior
         val id: String? = workflow.id
@@ -171,7 +172,7 @@ class WorkflowJsonImportParser(
             reentryBehavior = WorkflowReentryBehavior.fromStoredValue(
                 reentryBehavior?.storedValue
             )
-        )
+        ).withTriggerConstraints(triggerConstraints ?: emptyList())
     }
 
     private fun JsonElement.asJsonObjectOrNull(): JsonObject? {
@@ -219,18 +220,21 @@ class WorkflowJsonImportParser(
         val element = get(name) ?: return null
         if (!element.isJsonArray) return null
         return element.asJsonArray.mapNotNull { item ->
-            val obj = item.asJsonObjectOrNull() ?: return@mapNotNull null
-            val moduleId = obj.getString("moduleId") ?: return@mapNotNull null
-            val parameters = obj.getMap("parameters") ?: emptyMap()
-            val constraints = obj.getActionSteps("constraints") ?: emptyList()
-            com.chaomixian.vflow.core.workflow.model.ActionStep(
-                moduleId = moduleId,
-                parameters = parameters,
-                isDisabled = obj.getBoolean("isDisabled") ?: false,
-                indentationLevel = obj.getInt("indentationLevel") ?: 0,
-                id = obj.getString("id")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-            ).withConstraints(constraints)
+            item.asJsonObjectOrNull()?.toActionStep()
         }
+    }
+
+    private fun JsonObject.toActionStep(): com.chaomixian.vflow.core.workflow.model.ActionStep? {
+        val moduleId = getString("moduleId") ?: return null
+        val parameters = getMap("parameters") ?: emptyMap()
+        val constraints = getActionSteps("constraints") ?: emptyList()
+        return com.chaomixian.vflow.core.workflow.model.ActionStep(
+            moduleId = moduleId,
+            parameters = parameters,
+            isDisabled = getBoolean("isDisabled") ?: false,
+            indentationLevel = getInt("indentationLevel") ?: 0,
+            id = getString("id")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        ).withConstraints(constraints)
     }
 
     private fun JsonObject.getMap(name: String): Map<String, Any?>? {

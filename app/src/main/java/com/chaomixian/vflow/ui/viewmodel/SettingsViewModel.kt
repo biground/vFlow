@@ -48,6 +48,7 @@ data class SettingsUiState(
     val defaultRetryCount: Int = ActionStepExecutionSettings.DEFAULT_RETRY_COUNT,
     val defaultRetryIntervalMillis: Long = ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS,
     val allowShowOnLockScreen: Boolean = false,
+    val locationStrategyMode: String = LocationTriggerPreferences.DEFAULT_STRATEGY_MODE,
     val locationUpdateIntervalMinutes: Int = LocationTriggerPreferences.DEFAULT_INTERVAL_MINUTES,
     val pressureChangeThresholdHpa: Float = PressureTriggerPreferences.DEFAULT_THRESHOLD_HPA,
     val amapApiKey: String = "",
@@ -108,6 +109,7 @@ class SettingsViewModel : ViewModel() {
                     ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS
                 ),
                 allowShowOnLockScreen = OverlayUiPreferences.isShowOnLockScreenAllowed(context),
+                locationStrategyMode = LocationTriggerPreferences.getStrategyMode(context),
                 locationUpdateIntervalMinutes = LocationTriggerPreferences.getIntervalMinutes(context),
                 pressureChangeThresholdHpa = PressureTriggerPreferences.getThresholdHpa(context),
                 amapApiKey = AmapApiKeyPreferences.getApiKey(context),
@@ -287,6 +289,13 @@ class SettingsViewModel : ViewModel() {
                 pressureChangeThresholdHpa =
                     PressureTriggerPreferences.normalizeThresholdHpa(thresholdHpa)
             )
+        }
+    }
+
+    fun setLocationStrategyMode(context: Context, mode: String) {
+        LocationTriggerPreferences.setStrategyMode(context, mode)
+        _uiState.update {
+            it.copy(locationStrategyMode = LocationTriggerPreferences.normalizeStrategyMode(mode))
         }
     }
 

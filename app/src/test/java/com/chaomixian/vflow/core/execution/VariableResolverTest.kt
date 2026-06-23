@@ -103,6 +103,16 @@ class VariableResolverTest {
         assertTrue(error.message.orEmpty().contains("脚本: missingCall()"))
     }
 
+    @Test
+    fun `resolve keeps missing variables stable without adding braces recursively`() {
+        val result = VariableResolver.resolve(
+            "{{missing.output}}→{{missing.next}}",
+            createContext()
+        )
+
+        assertEquals("{{missing.output}}→{{missing.next}}", result)
+    }
+
     private fun createContext(
         stepOutputs: MutableMap<String, Map<String, com.chaomixian.vflow.core.types.VObject>> = mutableMapOf(),
         namedVariables: MutableMap<String, com.chaomixian.vflow.core.types.VObject> = mutableMapOf()

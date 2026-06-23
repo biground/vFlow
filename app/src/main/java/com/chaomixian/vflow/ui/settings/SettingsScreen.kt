@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
 import com.chaomixian.vflow.ui.common.SearchBarCard
 import com.chaomixian.vflow.ui.common.SearchEmptyStateCard
 import com.chaomixian.vflow.ui.common.matchesSearch
@@ -97,6 +98,7 @@ data class SettingsScreenActions(
     val onOpenModelConfig: () -> Unit,
     val onSetAutoCheckUpdatesEnabled: (Boolean) -> Unit,
     val onSetAllowShowOnLockScreen: (Boolean) -> Unit,
+    val onSetLocationStrategyMode: (String) -> Unit,
     val onSetLocationUpdateIntervalMinutes: (Int) -> Unit,
     val onSetPressureChangeThresholdHpa: (Float) -> Unit,
     val onSaveAmapApiKey: (String) -> Unit,
@@ -198,6 +200,10 @@ fun SettingsScreen(
     val autoCheckUpdatesSubtitle = stringResource(R.string.settings_switch_auto_check_updates_desc)
     val lockScreenTitle = stringResource(R.string.settings_switch_allow_show_on_lock_screen)
     val lockScreenSubtitle = stringResource(R.string.settings_switch_allow_show_on_lock_screen_desc)
+    val locationStrategyTitle = stringResource(R.string.settings_location_strategy_mode)
+    val locationStrategySubtitle = stringResource(R.string.settings_location_strategy_mode_desc)
+    val locationStrategyPowerSavingLabel = stringResource(R.string.settings_location_strategy_power_saving)
+    val locationStrategyAccurateLabel = stringResource(R.string.settings_location_strategy_accurate)
     val locationIntervalTitle = stringResource(R.string.settings_location_update_interval)
     val locationIntervalSubtitle = stringResource(R.string.settings_location_update_interval_desc)
     val locationIntervalValueLabel = stringResource(
@@ -325,6 +331,8 @@ fun SettingsScreen(
         modelConfigTitle, modelConfigSubtitle,
         autoCheckUpdatesTitle, autoCheckUpdatesSubtitle,
         lockScreenTitle, lockScreenSubtitle,
+        locationStrategyTitle, locationStrategySubtitle,
+        locationStrategyPowerSavingLabel, locationStrategyAccurateLabel,
         locationIntervalTitle, locationIntervalSubtitle, locationIntervalValueLabel,
         pressureThresholdTitle, pressureThresholdSubtitle, pressureThresholdValueLabel,
         amapApiKeyTitle, amapApiKeySubtitle, amapApiKeyValue,
@@ -516,6 +524,15 @@ fun SettingsScreen(
                     position = SettingsGroupPosition.Middle,
                     checked = uiState.allowShowOnLockScreen,
                     onCheckedChange = actions.onSetAllowShowOnLockScreen
+                )
+                LocationStrategyModeRow(
+                    title = locationStrategyTitle,
+                    subtitle = locationStrategySubtitle,
+                    primaryLabel = locationStrategyPowerSavingLabel,
+                    secondaryLabel = locationStrategyAccurateLabel,
+                    selectedMode = uiState.locationStrategyMode,
+                    position = SettingsGroupPosition.Middle,
+                    onModeSelected = actions.onSetLocationStrategyMode
                 )
                 NativeSliderRow(
                     title = locationIntervalTitle,
@@ -830,46 +847,6 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun AmapApiKeyDialog(
-    initialApiKey: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var apiKey by rememberSaveable(initialApiKey) { mutableStateOf(initialApiKey) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.settings_amap_api_key)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
-                    value = apiKey,
-                    onValueChange = { apiKey = it },
-                    label = { Text(text = stringResource(R.string.settings_amap_api_key_input_label)) },
-                    singleLine = true
-                )
-                Text(
-                    text = stringResource(R.string.settings_amap_api_key_input_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(apiKey) }) {
-                Text(text = stringResource(R.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(android.R.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable
 private fun BackgroundServiceNotificationDialog(
     initialTitle: String,
     initialText: String,
@@ -934,6 +911,46 @@ private fun BackgroundServiceNotificationDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSave(title, text) }) {
+                Text(text = stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AmapApiKeyDialog(
+    initialApiKey: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var apiKey by rememberSaveable(initialApiKey) { mutableStateOf(initialApiKey) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.settings_amap_api_key)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text(text = stringResource(R.string.settings_amap_api_key_input_label)) },
+                    singleLine = true
+                )
+                Text(
+                    text = stringResource(R.string.settings_amap_api_key_input_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(apiKey) }) {
                 Text(text = stringResource(R.string.common_save))
             }
         },
@@ -1455,6 +1472,65 @@ private fun ShellModeCard(
                         Text(
                             text = if (mode == "root") secondaryLabel else primaryLabel
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LocationStrategyModeRow(
+    title: String,
+    subtitle: String,
+    primaryLabel: String,
+    secondaryLabel: String,
+    selectedMode: String,
+    position: SettingsGroupPosition,
+    onModeSelected: (String) -> Unit
+) {
+    SettingsItemSurface(position = position) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+            ) {
+                val options = listOf(
+                    LocationTriggerPreferences.MODE_POWER_SAVING to primaryLabel,
+                    LocationTriggerPreferences.MODE_ACCURATE to secondaryLabel
+                )
+                options.forEachIndexed { index, (mode, label) ->
+                    ToggleButton(
+                        modifier = Modifier.weight(1f),
+                        checked = selectedMode == mode,
+                        onCheckedChange = { checked ->
+                            if (checked && selectedMode != mode) {
+                                onModeSelected(mode)
+                            }
+                        },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        }
+                    ) {
+                        Text(text = label)
                     }
                 }
             }

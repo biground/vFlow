@@ -1,6 +1,7 @@
 package com.chaomixian.vflow.core.workflow
 
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,6 +24,24 @@ class ActionStepConstraintsSerializationTest {
 
         assertEquals("vflow.trigger.location", step.moduleId)
         assertTrue(step.constraints.isEmpty())
+    }
+
+    @Test
+    fun `gson defaults missing workflow trigger constraints to empty list`() {
+        val workflow = Gson().fromJson(
+            """
+            {
+              "id": "workflow-1",
+              "name": "旧工作流",
+              "triggers": [],
+              "steps": []
+            }
+            """.trimIndent(),
+            Workflow::class.java
+        )
+
+        assertEquals("workflow-1", workflow.id)
+        assertTrue(workflow.triggerConstraints.isEmpty())
     }
 
     @Test
@@ -59,5 +78,35 @@ class ActionStepConstraintsSerializationTest {
         assertEquals(1, trigger.constraints.size)
         assertEquals("vflow.constraint.time_range", trigger.constraints.single().moduleId)
         assertEquals("00:00", trigger.constraints.single().parameters["start_time"])
+    }
+
+    @Test
+    fun `workflow import parser preserves workflow trigger constraints`() {
+        val parsed = WorkflowJsonImportParser().parse(
+            """
+            {
+              "id": "workflow-trigger-constraints",
+              "name": "工作流触发约束",
+              "triggers": [],
+              "triggerConstraints": [
+                {
+                  "moduleId": "vflow.constraint.global_variable",
+                  "parameters": {
+                    "variableName": "mode",
+                    "expectedValue": "工作"
+                  },
+                  "id": "workflow-constraint-1"
+                }
+              ],
+              "steps": []
+            }
+            """.trimIndent()
+        )
+
+        val constraint = parsed.workflows.single().triggerConstraints.single()
+        assertEquals("workflow-constraint-1", constraint.id)
+        assertEquals("vflow.constraint.global_variable", constraint.moduleId)
+        assertEquals("mode", constraint.parameters["variableName"])
+        assertEquals("工作", constraint.parameters["expectedValue"])
     }
 }

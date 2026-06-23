@@ -117,8 +117,12 @@
     <string name="settings_switch_auto_check_updates_desc">Automatically check for new versions when opening Settings.</string>
     <string name="settings_switch_allow_show_on_lock_screen">Allow on lock screen</string>
     <string name="settings_switch_allow_show_on_lock_screen_desc">Allow dialogs and similar surfaces to appear on the lock screen.</string>
+    <string name="settings_location_strategy_mode">Location trigger strategy</string>
+    <string name="settings_location_strategy_mode_desc">Power saving checks coarsely by distance and uses short GPS near fences. Accurate checks at a fixed interval.</string>
+    <string name="settings_location_strategy_power_saving">Power saving</string>
+    <string name="settings_location_strategy_accurate">Accurate</string>
     <string name="settings_location_update_interval">Location trigger interval</string>
-    <string name="settings_location_update_interval_desc">Minimum interval for active location updates. Shorter intervals react faster but use more battery.</string>
+    <string name="settings_location_update_interval_desc">Fixed check interval for Accurate mode, also used as the active-location reference near fences in Power saving mode.</string>
     <string name="settings_location_update_interval_value">%1$d min</string>
     <string name="settings_amap_api_key">AMap API Key</string>
     <string name="settings_amap_api_key_desc">Used by the location trigger map picker. Apply for a key with this app package and signing SHA1.</string>
@@ -254,11 +258,12 @@
     <string name="workflow_editor_add_trigger">Add Trigger</string>
     <string name="workflow_editor_trigger_group_title">#0 Triggers</string>
     <string name="picker_select_trigger">Select a trigger</string>
-    <string name="picker_select_action">Select an action</string>
     <string name="picker_select_constraint">Select a constraint</string>
+    <string name="picker_select_action">Select an action</string>
     <string name="picker_select_date">Select Date</string>
     <string name="picker_select_time">Select Time</string>
     <string name="picker_select_datetime">Select Date and Time</string>
+    <string name="picker_select_global_variable">Select Global Variable</string>
 
     <string name="magic_variable_connected">Variable connected</string>
 
@@ -344,6 +349,8 @@
     <string name="home_permission_good">Status: Good, all permissions granted</string>
     <string name="home_permission_missing">Status: %d missing permissions</string>
     <string name="home_recent_logs">Recent Logs</string>
+    <string name="home_location_trigger_logs">Location Trigger Logs</string>
+    <string name="home_location_trigger_logs_empty">No location trigger logs yet</string>
     <string name="home_quick_execute">Quick Execute</string>
     <string name="home_starting_execution">Starting: %s</string>
     <string name="home_stopped_execution">Stopped: %s</string>
@@ -475,6 +482,8 @@
     <!-- Workflow Editor -->
     <string name="editor_toast_execution_start">Starting execution: %s</string>
     <string name="editor_toast_workflow_name_empty">Workflow name cannot be empty</string>
+    <string name="editor_toast_trigger_test_started">Trigger test passed; workflow started</string>
+    <string name="editor_toast_trigger_test_blocked">Trigger test did not pass. Check recent logs</string>
     <string name="editor_toast_ui_inspector_started">UI Inspector started, drag icon to select controls</string>
     <string name="editor_toast_click_module_inserted">Inserted click module: %1$s</string>
     <string name="editor_toast_click_module_insert_failed">Failed to insert click module</string>
@@ -890,6 +899,20 @@
     <string name="option_wifi_trigger_manual_input">Enter manually...</string>
     <string name="dialog_wifi_trigger_manual_ssid_title">Enter SSID Manually</string>
     <string name="hint_wifi_trigger_manual_ssid">Enter Wi-Fi name (SSID)</string>
+    <string name="text_wifi_signal_change">Signal Change</string>
+    <string name="label_wifi_signal_ssid">SSID</string>
+    <string name="hint_wifi_signal_ssid">Enter the Wi-Fi name to monitor</string>
+    <string name="button_select_saved_wifi_network">Select Saved Wi-Fi</string>
+    <string name="toast_saved_wifi_networks_unavailable">Unable to read saved Wi-Fi networks. Enter the SSID manually.</string>
+    <string name="label_wifi_signal_mode">Monitoring Mode</string>
+    <string name="text_wifi_signal_mode_passive">Passive</string>
+    <string name="text_wifi_signal_mode_precise">Precise</string>
+    <string name="label_wifi_signal_condition">Trigger Condition</string>
+    <string name="label_wifi_signal_level_threshold">Signal Level</string>
+    <string name="label_wifi_signal_cooldown">Cooldown (seconds)</string>
+    <string name="hint_wifi_signal_cooldown">Default 60</string>
+    <string name="label_wifi_signal_precise_interval">Precise Scan Interval (minutes)</string>
+    <string name="hint_wifi_signal_precise_interval">Default 15, subject to system throttling</string>
     <string name="button_add_input">Add Input</string>
     <string name="text_turned_on">Turned On</string>
     <string name="text_turned_off">Turned Off</string>
@@ -1037,14 +1060,20 @@
     <string name="label_edit_action">Edit Action</string>
     <string name="button_save">Save</string>
     <string name="button_test_trigger">Test trigger</string>
-    <string name="trigger_constraints_title">Trigger constraints</string>
-    <string name="trigger_constraints_empty">No constraints added</string>
-    <string name="trigger_constraints_count">%1$d constraints added</string>
-    <string name="trigger_constraints_summary_count">%1$d constraints</string>
-    <string name="trigger_constraints_add">Add constraint</string>
-    <string name="trigger_constraints_delete_title">Delete constraint</string>
-    <string name="trigger_constraints_delete_message">Delete \"%1$s\"?</string>
+    <string name="trigger_constraints_title">Trigger Filters</string>
+    <string name="trigger_constraints_empty">No filters added</string>
+    <string name="trigger_constraints_count">%1$d filters added</string>
+    <string name="trigger_constraints_summary_count">%1$d filters</string>
+    <string name="trigger_constraints_add">Add filter</string>
+    <string name="trigger_constraints_delete_title">Delete filter</string>
+    <string name="trigger_constraints_delete_message">Delete filter “%1$s”?</string>
     <string name="trigger_constraints_disabled_suffix">Disabled</string>
+    <string name="workflow_trigger_constraints_title">Trigger Constraints</string>
+    <string name="workflow_trigger_constraints_empty">No trigger constraints added</string>
+    <string name="workflow_trigger_constraints_count">%1$d trigger constraints added</string>
+    <string name="workflow_trigger_constraints_add">Add constraint</string>
+    <string name="workflow_trigger_constraints_delete_title">Delete trigger constraint</string>
+    <string name="workflow_trigger_constraints_delete_message">Delete trigger constraint “%1$s”?</string>
     <string name="button_pick_location_on_map">Pick on map</string>
     <string name="amap_picker_missing_key_title">AMap key is missing</string>
     <string name="amap_picker_missing_key_message">Configure an AMap API Key in Settings before using map picking.</string>
@@ -1057,6 +1086,8 @@
     <string name="label_execution_log">Execution Log</string>
     <string name="home_logs_clear_confirm_title">Clear all execution logs?</string>
     <string name="home_logs_clear_confirm_message">This will delete every execution record shown in the recent logs sheet, and it cannot be undone.</string>
+    <string name="home_location_logs_clear_confirm_title">Clear all location trigger logs?</string>
+    <string name="home_location_logs_clear_confirm_message">This will delete the location trigger diagnostics shown on Home, and it cannot be undone.</string>
     <string name="desc_execute_workflow">Execute Workflow</string>
     <string name="text_when_opened">When Opened</string>
     <string name="text_when_closed">When Closed</string>
@@ -1081,6 +1112,7 @@
     <string name="desc_disable_action">Disable Action</string>
     <string name="desc_enable_action">Enable Action</string>
     <string name="desc_more_action">More Actions</string>
+    <string name="desc_test_trigger">Test Trigger</string>
     <string name="desc_restore_block_action">Restore Missing Block Steps</string>
     <string name="desc_execute_from_here_action">Run From Here</string>
     <string name="insert_below">Insert Below</string>
@@ -1223,6 +1255,8 @@
     <string name="permission_desc_write_settings">Used for system-level settings like screen brightness adjustment.</string>
     <string name="permission_name_location">Fine Location</string>
     <string name="permission_desc_location">Required on some Android versions to access saved Wi-Fi lists.</string>
+    <string name="permission_name_nearby_wifi">Nearby Wi-Fi Devices</string>
+    <string name="permission_desc_nearby_wifi">Used to read nearby Wi-Fi scan results and monitor signal changes for a specified SSID.</string>
     <string name="permission_name_background_location">Background Location Access</string>
     <string name="permission_desc_background_location">Required to continuously monitor location changes in the background, such as for location triggers.</string>
     <string name="permission_name_shizuku">Shizuku</string>

@@ -163,4 +163,3 @@ Activity 包含 `MapView`，支持点击地图更新 marker 和 circle，确认�
 - [ ] **步骤 4：打包安装**
 
 用 OpenJDK 17 执行 `./gradlew :app:assembleDebug`，安装 `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` 到当前连接设备，并用 `dumpsys package` 确认。
-

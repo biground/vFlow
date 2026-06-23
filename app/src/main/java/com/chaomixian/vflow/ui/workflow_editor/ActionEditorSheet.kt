@@ -15,10 +15,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
-import androidx.lifecycle.lifecycleScope
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.module.*
-import com.chaomixian.vflow.core.workflow.module.triggers.diagnostics.TriggerDiagnosticRunner
+import com.chaomixian.vflow.core.workflow.GlobalVariableStore
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.common.ModuleDetailDialog
@@ -29,7 +28,6 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
-import kotlinx.coroutines.launch
 
 /**
  * 模块参数编辑器底部表单。
@@ -136,7 +134,34 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
     }
 
     private fun dispatchPickerRequest(inputDefinition: InputDefinition) {
+        if (inputDefinition.pickerType == PickerType.GLOBAL_VARIABLE) {
+            showGlobalVariablePicker(inputDefinition)
+            return
+        }
         onPickerRequested?.invoke(inputDefinition)
+    }
+
+    private fun showGlobalVariablePicker(inputDefinition: InputDefinition) {
+        readParametersFromUi()
+        val items = GlobalVariablePickerItems.fromVariables(GlobalVariableStore.getAll(requireContext()))
+        if (items.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.global_variable_config_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.picker_select_global_variable)
+            .setItems(items.map { it.label }.toTypedArray()) { _, which ->
+                val selected = items.getOrNull(which) ?: return@setItems
+                applyParameterUpdate(
+                    inputId = inputDefinition.id,
+                    updatedValue = selected.selectedValue,
+                    readUiFirst = true,
+                    rebuildMode = RebuildMode.IMMEDIATE
+                )
+            }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
     }
 
     /** 创建视图并构建UI。 */
@@ -145,7 +170,6 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
         val titleTextView = view.findViewById<TextView>(R.id.text_view_bottom_sheet_title)
         val infoButton = view.findViewById<ImageButton>(R.id.button_module_info)
         val saveButton = view.findViewById<Button>(R.id.button_save)
-        val testTriggerButton = view.findViewById<Button>(R.id.button_test_trigger)
 
         // 绑定视图容器
         customUiCard = view.findViewById(R.id.card_custom_ui)
@@ -188,10 +212,6 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
         buildUi()
         renderTriggerConstraintsSection()
         buildErrorHandlingUi() // 构建错误处理 UI
-        testTriggerButton.isVisible = module.id.startsWith("vflow.trigger.")
-        testTriggerButton.setOnClickListener {
-            diagnoseCurrentTrigger()
-        }
 
         saveButton.setOnClickListener {
             readParametersFromUi()
@@ -214,6 +234,83 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
             }
         }
         return view
+    }
+
+    private fun setupKeyboardToolbar(rootView: View) {
+        val toolbar = keyboardToolbar ?: return
+        val variableButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)
+        variableButton.setOnClickListener {
+            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
+            requestMagicVariableSelection(inputId)
+        }
+        val scriptButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)
+        scriptButton.setOnClickListener {
+            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
+            showInlineScriptEditor(initialScript = "", targetInputId = inputId) { script ->
+                insertInlineScriptIntoInput(inputId, script)
+            }
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            updateKeyboardToolbarVisibility()
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootView)
+    }
+
+    private fun updateKeyboardToolbarVisibility() {
+        val toolbar = keyboardToolbar ?: return
+        val inputDef = focusedToolbarInputDefinition()
+        val scroll = actionEditorScroll ?: return
+        val canInsertVariable = inputDef?.let { it.acceptsMagicVariable || it.acceptsNamedVariable } == true
+        val canInsertScript = inputDef?.allowsInlineScript == true
+        val shouldShow = isKeyboardVisible &&
+            focusedToolbarInputId != null &&
+            (canInsertVariable || canInsertScript)
+
+        toolbar.translationY = 0f
+        toolbar.isVisible = shouldShow
+        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)?.isVisible =
+            canInsertVariable
+        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)?.isVisible =
+            canInsertScript
+        val toolbarSpace = if (shouldShow) toolbar.height.takeIf { it > 0 } ?: (48 * resources.displayMetrics.density).toInt() else 0
+        scroll.setPadding(
+            scroll.paddingLeft,
+            scroll.paddingTop,
+            scroll.paddingRight,
+            baseScrollPaddingBottom + toolbarSpace
+        )
+    }
+
+    private fun focusedToolbarInputDefinition(): InputDefinition? {
+        val inputId = focusedToolbarInputId ?: focusedInputId ?: return null
+        return findDynamicInputDefinition(inputId)
+    }
+
+    private fun showInlineScriptEditor(
+        initialScript: String,
+        targetInputId: String?,
+        onDone: (String) -> Unit
+    ) {
+        val sheet = InlineScriptEditorSheet.newInstance(initialScript)
+        sheet.onDone = { script ->
+            if (script.isNotBlank()) {
+                onDone(script)
+            }
+        }
+        sheet.onVariableRequested = onVariableRequested@{
+            val inputId = targetInputId ?: focusedToolbarInputId ?: focusedInputId ?: return@onVariableRequested
+            readParametersFromUi()
+            onInlineScriptVariableRequested?.invoke(inputId, currentParameters.asMap(), sheet)
+        }
+        sheet.show(parentFragmentManager, "InlineScriptEditorSheet")
+    }
+
+    private fun insertInlineScriptIntoInput(inputId: String, script: String) {
+        val richTextView = findRichTextView(inputId) ?: return
+        richTextView.insertInlineScriptPill(script)
     }
 
     private fun isTriggerModule(): Boolean {
@@ -354,15 +451,10 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
 
     private fun editConstraint(index: Int, module: ActionModule?, step: ActionStep?) {
         val targetModule = module ?: ModuleRegistry.getModule(step?.moduleId ?: return) ?: return
+        val parentSheet = this
         val editor = newInstance(targetModule, step, null, allSteps).apply {
             onSave = { savedStep ->
-                val normalizedStep = savedStep.withConstraints(emptyList())
-                if (index >= 0) {
-                    constraintSteps[index] = normalizedStep
-                } else {
-                    constraintSteps.add(normalizedStep)
-                }
-                renderTriggerConstraintsSection()
+                parentSheet.applySavedConstraint(index, savedStep)
             }
             onMagicVariableRequested = { _, _ -> }
             onStartActivityForResult = this@ActionEditorSheet.onStartActivityForResult
@@ -371,6 +463,17 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
             }
         }
         editor.show(childFragmentManager, "ConstraintEditor")
+    }
+
+    private fun applySavedConstraint(index: Int, savedStep: ActionStep) {
+        val updatedConstraints = TriggerConstraintEditApplier.applySavedConstraint(
+            currentConstraints = constraintSteps,
+            index = index,
+            savedStep = savedStep
+        )
+        constraintSteps.clear()
+        constraintSteps.addAll(updatedConstraints)
+        renderTriggerConstraintsSection()
     }
 
     private fun confirmDeleteConstraint(index: Int, moduleName: String) {
@@ -385,109 +488,6 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
                 }
             }
             .show()
-    }
-
-    private fun diagnoseCurrentTrigger() {
-        readParametersFromUi()
-        syncExecutionSettingsFromUi()
-        val finalParams = existingStep?.parameters?.toMutableMap() ?: mutableMapOf()
-        finalParams.putAll(currentParameters.snapshot())
-        val stepForDiagnostic = ActionStep(
-            moduleId = module.id,
-            parameters = finalParams,
-            id = existingStep?.id ?: ""
-        )
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = TriggerDiagnosticRunner.diagnose(
-                context = requireContext(),
-                module = module,
-                step = stepForDiagnostic,
-                allSteps = allSteps ?: emptyList()
-            )
-            if (!isAdded) return@launch
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(result.title)
-                .setMessage(result.message)
-                .setPositiveButton(R.string.common_ok, null)
-                .show()
-        }
-    }
-
-    private fun setupKeyboardToolbar(rootView: View) {
-        val toolbar = keyboardToolbar ?: return
-        val variableButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)
-        variableButton.setOnClickListener {
-            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
-            requestMagicVariableSelection(inputId)
-        }
-        val scriptButton = toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)
-        scriptButton.setOnClickListener {
-            val inputId = focusedToolbarInputId ?: focusedInputId ?: return@setOnClickListener
-            showInlineScriptEditor(initialScript = "", targetInputId = inputId) { script ->
-                insertInlineScriptIntoInput(inputId, script)
-            }
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
-            isKeyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
-            updateKeyboardToolbarVisibility()
-            insets
-        }
-        ViewCompat.requestApplyInsets(rootView)
-    }
-
-    private fun updateKeyboardToolbarVisibility() {
-        val toolbar = keyboardToolbar ?: return
-        val inputDef = focusedToolbarInputDefinition()
-        val scroll = actionEditorScroll ?: return
-        val canInsertVariable = inputDef?.let { it.acceptsMagicVariable || it.acceptsNamedVariable } == true
-        val canInsertScript = inputDef?.allowsInlineScript == true
-        val shouldShow = isKeyboardVisible &&
-            focusedToolbarInputId != null &&
-            (canInsertVariable || canInsertScript)
-
-        toolbar.translationY = 0f
-        toolbar.isVisible = shouldShow
-        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_variable)?.isVisible =
-            canInsertVariable
-        toolbar.findViewById<MaterialButton>(R.id.button_keyboard_toolbar_script)?.isVisible =
-            canInsertScript
-        val toolbarSpace = if (shouldShow) toolbar.height.takeIf { it > 0 } ?: (48 * resources.displayMetrics.density).toInt() else 0
-        scroll.setPadding(
-            scroll.paddingLeft,
-            scroll.paddingTop,
-            scroll.paddingRight,
-            baseScrollPaddingBottom + toolbarSpace
-        )
-    }
-
-    private fun focusedToolbarInputDefinition(): InputDefinition? {
-        val inputId = focusedToolbarInputId ?: focusedInputId ?: return null
-        return findDynamicInputDefinition(inputId)
-    }
-
-    private fun showInlineScriptEditor(
-        initialScript: String,
-        targetInputId: String?,
-        onDone: (String) -> Unit
-    ) {
-        val sheet = InlineScriptEditorSheet.newInstance(initialScript)
-        sheet.onDone = { script ->
-            if (script.isNotBlank()) {
-                onDone(script)
-            }
-        }
-        sheet.onVariableRequested = onVariableRequested@{
-            val inputId = targetInputId ?: focusedToolbarInputId ?: focusedInputId ?: return@onVariableRequested
-            readParametersFromUi()
-            onInlineScriptVariableRequested?.invoke(inputId, currentParameters.asMap(), sheet)
-        }
-        sheet.show(parentFragmentManager, "InlineScriptEditorSheet")
-    }
-
-    private fun insertInlineScriptIntoInput(inputId: String, script: String) {
-        val richTextView = findRichTextView(inputId) ?: return
-        richTextView.insertInlineScriptPill(script)
     }
 
     /**

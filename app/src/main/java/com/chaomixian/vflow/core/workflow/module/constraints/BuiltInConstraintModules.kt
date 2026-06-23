@@ -6,6 +6,7 @@ import com.chaomixian.vflow.core.module.ActionMetadata
 import com.chaomixian.vflow.core.module.BaseModule
 import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.ParameterType
+import com.chaomixian.vflow.core.module.PickerType
 import com.chaomixian.vflow.core.module.ValidationResult
 import com.chaomixian.vflow.core.types.VObject
 import com.chaomixian.vflow.core.workflow.constraints.ConstraintEvaluationContext
@@ -196,6 +197,7 @@ class GlobalVariableConstraintModule : BaseConstraintModule() {
             name = "变量名",
             staticType = ParameterType.STRING,
             defaultValue = "",
+            pickerType = PickerType.GLOBAL_VARIABLE,
             acceptsMagicVariable = false,
             acceptsNamedVariable = false
         ),

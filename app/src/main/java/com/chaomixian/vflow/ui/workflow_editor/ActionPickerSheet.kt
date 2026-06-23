@@ -162,9 +162,8 @@ class ActionPickerSheet : BottomSheetDialogFragment() {
                     MODE_CONSTRAINT -> getString(R.string.picker_select_constraint)
                     else -> getString(R.string.picker_select_action)
                 }
-                pasteWorkflowButton.isVisible = pickerMode == MODE_ACTION &&
-                    onPasteClipboardClicked != null &&
-                    WorkflowClipboardStore.hasSteps()
+                pasteWorkflowButton.isVisible =
+                    pickerMode == MODE_ACTION && onPasteClipboardClicked != null && WorkflowClipboardStore.hasSteps()
                 setupPermissionChips()
                 progressBar.visibility = View.GONE
                 recyclerView.visibility = View.VISIBLE

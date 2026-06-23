@@ -9,6 +9,7 @@ import com.chaomixian.vflow.core.module.ExecutionResult
 import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.OutputDefinition
 import com.chaomixian.vflow.core.module.ParameterType
+import com.chaomixian.vflow.core.module.PickerType
 import com.chaomixian.vflow.core.module.ProgressUpdate
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.VDictionary
@@ -37,6 +38,7 @@ class GlobalVariableTriggerModule : BaseModule() {
             nameStringRes = R.string.param_vflow_trigger_global_variable_variable_name_name,
             staticType = ParameterType.STRING,
             defaultValue = "",
+            pickerType = PickerType.GLOBAL_VARIABLE,
             acceptsMagicVariable = false
         )
     )

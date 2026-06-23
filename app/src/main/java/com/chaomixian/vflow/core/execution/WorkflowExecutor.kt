@@ -378,7 +378,7 @@ object WorkflowExecutor {
         )
     }
 
-    private suspend fun seedTriggerOutputs(
+    internal suspend fun seedTriggerOutputs(
         workflow: Workflow,
         executionContext: ExecutionContext,
         triggerStepId: String?
@@ -395,7 +395,9 @@ object WorkflowExecutor {
 
         when (val result = module.execute(triggerContext) {}) {
             is ExecutionResult.Success -> {
-                val triggerOutputs = VObjectFactory.fromMapAny(result.outputs)
+                val triggerOutputs = generateDefaultOutputs(module, triggerStep).toMutableMap().apply {
+                    putAll(VObjectFactory.fromMapAny(result.outputs))
+                }
                 val triggerOutputSchema = outputSchema(module, triggerStep, workflow.allSteps)
                 workflow.triggers
                     .filter { sameTypeTrigger ->

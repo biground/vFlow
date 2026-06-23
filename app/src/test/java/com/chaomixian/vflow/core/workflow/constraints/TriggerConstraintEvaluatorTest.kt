@@ -46,6 +46,23 @@ class TriggerConstraintEvaluatorTest {
     }
 
     @Test
+    fun `workflow trigger constraints can be evaluated without a trigger step`() = runBlocking {
+        ModuleRegistry.register(FakeConstraintModule("test.constraint.allow", true))
+        ModuleRegistry.register(FakeConstraintModule("test.constraint.block", false))
+
+        val result = TriggerConstraintEvaluator.evaluateConstraints(
+            context = ConstraintEvaluationContext(),
+            constraints = listOf(
+                ActionStep("test.constraint.allow", emptyMap()),
+                ActionStep("test.constraint.block", emptyMap())
+            )
+        )
+
+        assertFalse(result.allowed)
+        assertEquals("test.constraint.block", result.blockedConstraint?.moduleId)
+    }
+
+    @Test
     fun `disabled constraints are ignored`() = runBlocking {
         ModuleRegistry.register(FakeConstraintModule("test.constraint.block", false))
         val trigger = ActionStep("vflow.trigger.location", emptyMap()).withConstraints(

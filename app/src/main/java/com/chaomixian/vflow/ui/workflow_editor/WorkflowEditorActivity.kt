@@ -45,11 +45,13 @@ import com.chaomixian.vflow.core.module.*
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.parser.NamedVariableReferenceRewriter
 import com.chaomixian.vflow.core.types.parser.VariablePathParser
+import com.chaomixian.vflow.core.workflow.TriggerExecutionCoordinator
 import com.chaomixian.vflow.core.workflow.WorkflowEnumMigration
 import com.chaomixian.vflow.core.workflow.WorkflowJumpReferenceUpdater
 import com.chaomixian.vflow.core.workflow.WorkflowManager
 import com.chaomixian.vflow.core.workflow.WorkflowVisuals
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import com.chaomixian.vflow.core.workflow.model.TriggerSpec
 import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.chaomixian.vflow.core.workflow.module.data.CreateVariableModule
 import com.chaomixian.vflow.core.workflow.module.logic.FOREACH_PAIRING_ID
@@ -72,6 +74,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.*
 
 /**
@@ -81,6 +86,7 @@ class WorkflowEditorActivity : BaseActivity() {
     private lateinit var workflowManager: WorkflowManager
     private var currentWorkflow: Workflow? = null
     private val triggerSteps = mutableListOf<ActionStep>()
+    private val workflowTriggerConstraints = mutableListOf<ActionStep>()
     private val actionSteps = mutableListOf<ActionStep>()
     private lateinit var actionStepAdapter: ActionStepAdapter
     private lateinit var nameEditText: EditText
@@ -125,6 +131,7 @@ class WorkflowEditorActivity : BaseActivity() {
 
     // 用于保存和恢复状态的常量
     private val STATE_TRIGGER_STEPS = "state_trigger_steps"
+    private val STATE_WORKFLOW_TRIGGER_CONSTRAINTS = "state_workflow_trigger_constraints"
     private val STATE_ACTION_STEPS = "state_action_steps"
     private val STATE_WORKFLOW_NAME = "state_workflow_name"
 
@@ -191,6 +198,7 @@ class WorkflowEditorActivity : BaseActivity() {
         val workflow: Workflow?,
         val workflowName: String,
         val triggerSteps: List<ActionStep>,
+        val workflowTriggerConstraints: List<ActionStep>,
         val actionSteps: List<ActionStep>
     )
 
@@ -200,6 +208,7 @@ class WorkflowEditorActivity : BaseActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putParcelableArrayList(STATE_TRIGGER_STEPS, ArrayList(triggerSteps))
+        outState.putParcelableArrayList(STATE_WORKFLOW_TRIGGER_CONSTRAINTS, ArrayList(workflowTriggerConstraints))
         outState.putParcelableArrayList(STATE_ACTION_STEPS, ArrayList(actionSteps))
         outState.putString(STATE_WORKFLOW_NAME, nameEditText.text.toString())
     }
@@ -314,6 +323,10 @@ class WorkflowEditorActivity : BaseActivity() {
             triggerSteps.clear()
             triggerSteps.addAll(it)
         }
+        savedInstanceState.getParcelableArrayListCompat<ActionStep>(STATE_WORKFLOW_TRIGGER_CONSTRAINTS)?.let {
+            workflowTriggerConstraints.clear()
+            workflowTriggerConstraints.addAll(it)
+        }
         savedInstanceState.getParcelableArrayListCompat<ActionStep>(STATE_ACTION_STEPS)?.let {
             actionSteps.clear()
             actionSteps.addAll(it)
@@ -376,12 +389,12 @@ class WorkflowEditorActivity : BaseActivity() {
             name = nameEditText.text.toString(),
             triggers = triggerSteps.toList(),
             steps = actionSteps.toList()
-        ) ?: Workflow(
+        )?.withTriggerConstraints(workflowTriggerConstraints.toList()) ?: Workflow(
             id = UUID.randomUUID().toString(),
             name = nameEditText.text.toString(),
             triggers = triggerSteps.toList(),
             steps = actionSteps.toList()
-        )
+        ).withTriggerConstraints(workflowTriggerConstraints.toList())
     }
 
     private fun createDraftWorkflow(name: String = nameEditText.text.toString().trim()): Workflow {
@@ -392,7 +405,7 @@ class WorkflowEditorActivity : BaseActivity() {
             steps = actionSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
             cardIconRes = WorkflowVisuals.defaultIconResName(),
             cardThemeColor = WorkflowVisuals.randomThemeColorHex()
-        )
+        ).withTriggerConstraints(workflowTriggerConstraints.map(::normalizeActionStep))
     }
 
     private fun getAllEditableSteps(): List<ActionStep> = triggerSteps + actionSteps
@@ -440,6 +453,8 @@ class WorkflowEditorActivity : BaseActivity() {
         nameEditText.setText(snapshot.workflowName)
         triggerSteps.clear()
         triggerSteps.addAll(copySteps(snapshot.triggerSteps))
+        workflowTriggerConstraints.clear()
+        workflowTriggerConstraints.addAll(copySteps(snapshot.workflowTriggerConstraints))
         actionSteps.clear()
         actionSteps.addAll(copySteps(snapshot.actionSteps))
         suppressUndoCapture = false
@@ -459,6 +474,8 @@ class WorkflowEditorActivity : BaseActivity() {
         nameEditText.setText(snapshot.workflowName)
         triggerSteps.clear()
         triggerSteps.addAll(copySteps(snapshot.triggerSteps))
+        workflowTriggerConstraints.clear()
+        workflowTriggerConstraints.addAll(copySteps(snapshot.workflowTriggerConstraints))
         actionSteps.clear()
         actionSteps.addAll(copySteps(snapshot.actionSteps))
         suppressUndoCapture = false
@@ -506,6 +523,7 @@ class WorkflowEditorActivity : BaseActivity() {
             workflow = currentWorkflow?.let(::copyWorkflow),
             workflowName = nameEditText.text.toString(),
             triggerSteps = copySteps(triggerSteps),
+            workflowTriggerConstraints = copySteps(workflowTriggerConstraints),
             actionSteps = copySteps(actionSteps)
         )
     }
@@ -515,7 +533,7 @@ class WorkflowEditorActivity : BaseActivity() {
             triggers = copySteps(workflow.triggers),
             steps = copySteps(workflow.steps),
             tags = workflow.tags.toList()
-        )
+        ).withTriggerConstraints(copySteps(workflow.triggerConstraints))
     }
 
     private fun copySteps(steps: List<ActionStep>): List<ActionStep> {
@@ -962,17 +980,11 @@ class WorkflowEditorActivity : BaseActivity() {
         editor.onSave = { newStepData ->
             pushUndoSnapshot()
             if (position != -1) {
-                if (focusedInputId != null) {
-                    val updatedParams = triggerSteps[position].parameters.toMutableMap()
-                    updatedParams.putAll(newStepData.parameters)
-                    triggerSteps[position] = triggerSteps[position]
-                        .copy(parameters = updatedParams)
-                        .withConstraints(newStepData.constraints)
-                } else {
-                    triggerSteps[position] = triggerSteps[position]
-                        .copy(parameters = newStepData.parameters)
-                        .withConstraints(newStepData.constraints)
-                }
+                triggerSteps[position] = TriggerStepEditApplier.applyEdit(
+                    currentStep = triggerSteps[position],
+                    savedStep = newStepData,
+                    focusedInputId = focusedInputId
+                )
             } else {
                 val stepsToAdd = module.createSteps()
                 val configuredFirstStep = stepsToAdd.first()
@@ -1188,14 +1200,19 @@ class WorkflowEditorActivity : BaseActivity() {
             displayIndexProvider = { adapterPosition, _ -> adapterPosition },
             getAllSteps = { getAllEditableSteps() },
             getTriggerSteps = { getTriggerSteps() },
+            getWorkflowTriggerConstraints = { workflowTriggerConstraints.toList() },
             isSelectionModeEnabled = { selectionModeEnabled },
             isStepSelected = { stepId -> selectedActionStepIds.contains(stepId) },
             onStepSelectionClick = { position -> toggleActionStepSelection(position) },
             onAddTriggerClick = { showTriggerPickerAtPosition(getTriggerInsertPosition()) },
+            onAddWorkflowTriggerConstraintClick = { showWorkflowTriggerConstraintPicker() },
             onEditTriggerClick = { position, inputId ->
                 val step = triggerSteps[position]
                 val module = ModuleRegistry.getModule(step.moduleId) ?: return@ActionStepAdapter
                 showTriggerEditor(module, step, position, inputId)
+            },
+            onTestTriggerClick = { position ->
+                testTriggerFromEditor(position)
             },
             onDeleteTriggerClick = { position ->
                 val step = triggerSteps[position]
@@ -1206,6 +1223,15 @@ class WorkflowEditorActivity : BaseActivity() {
                         recalculateAndNotify()
                     }
                 }
+            },
+            onEditWorkflowTriggerConstraintClick = { position ->
+                editWorkflowTriggerConstraint(position)
+            },
+            onToggleWorkflowTriggerConstraintClick = { position ->
+                toggleWorkflowTriggerConstraint(position)
+            },
+            onDeleteWorkflowTriggerConstraintClick = { position ->
+                confirmDeleteWorkflowTriggerConstraint(position)
             },
             onEditClick = { position, inputId ->
                 val step = actionSteps[position]
@@ -1286,6 +1312,7 @@ class WorkflowEditorActivity : BaseActivity() {
 
     private fun executeWorkflowFromStep(position: Int) {
         if (position !in actionSteps.indices) return
+
         if (executionTracker.isCurrentWorkflowExecuting()) {
             return
         }
@@ -1293,6 +1320,111 @@ class WorkflowEditorActivity : BaseActivity() {
         val workflowToExecute = buildWorkflowForExecution() ?: return
         val executionRange = WorkflowExecutionRangeResolver.resolveLocalRange(workflowToExecute.steps, position)
         executeWorkflow(workflowToExecute, executionRange)
+    }
+
+    private fun testTriggerFromEditor(position: Int) {
+        if (position !in triggerSteps.indices) return
+        if (executionTracker.isCurrentWorkflowExecuting()) {
+            return
+        }
+
+        val workflowToExecute = buildWorkflowForExecution() ?: return
+        val triggerStep = workflowToExecute.triggers.getOrNull(position) ?: return
+        executionTracker.beginExecutionTracking(workflowToExecute.id)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val started = TriggerExecutionCoordinator.executeTriggerTest(
+                context = this@WorkflowEditorActivity,
+                trigger = TriggerSpec(workflowToExecute, triggerStep)
+            )
+            withContext(Dispatchers.Main) {
+                if (!started) {
+                    executionTracker.syncExecutionUiForWorkflow(workflowToExecute)
+                }
+                toast(
+                    if (started) {
+                        getString(R.string.editor_toast_trigger_test_started)
+                    } else {
+                        getString(R.string.editor_toast_trigger_test_blocked)
+                    }
+                )
+            }
+        }
+    }
+
+    private fun showWorkflowTriggerConstraintPicker() {
+        val picker = ActionPickerSheet().apply {
+            arguments = Bundle().apply {
+                putString(ActionPickerSheet.ARG_PICKER_MODE, ActionPickerSheet.MODE_CONSTRAINT)
+            }
+            onActionSelected = { selectedModule ->
+                editWorkflowTriggerConstraint(index = -1, module = selectedModule, step = null)
+            }
+        }
+        picker.show(supportFragmentManager, "WorkflowTriggerConstraintPicker")
+    }
+
+    private fun editWorkflowTriggerConstraint(position: Int) {
+        val step = workflowTriggerConstraints.getOrNull(position) ?: return
+        val module = ModuleRegistry.getModule(step.moduleId) ?: return
+        editWorkflowTriggerConstraint(position, module, step)
+    }
+
+    private fun editWorkflowTriggerConstraint(index: Int, module: ActionModule, step: ActionStep?) {
+        val editor = ActionEditorSheet.newInstance(module, step, null, getAllEditableSteps())
+        currentEditorSheet = editor
+
+        editor.onSave = { savedStep ->
+            pushUndoSnapshot()
+            val updatedConstraints = TriggerConstraintEditApplier.applySavedConstraint(
+                currentConstraints = workflowTriggerConstraints,
+                index = index,
+                savedStep = savedStep
+            )
+            workflowTriggerConstraints.clear()
+            workflowTriggerConstraints.addAll(updatedConstraints)
+            recalculateAndNotify()
+        }
+
+        editor.onMagicVariableRequested = { _, _ -> }
+        editor.onInlineScriptVariableRequested = { _, _, _ -> }
+        editor.onVariablePillEditRequested = { _, _, _, _ -> }
+
+        editor.onStartActivityForResult = { intent, callback ->
+            pickerHandler?.launchIntentForResult(intent, callback)
+        }
+
+        editor.setOnPickerRequestedListener { inputDef ->
+            pickerHandler?.handle(inputDef)
+        }
+
+        editor.show(supportFragmentManager, "WorkflowTriggerConstraintEditor")
+    }
+
+    private fun toggleWorkflowTriggerConstraint(position: Int) {
+        val step = workflowTriggerConstraints.getOrNull(position) ?: return
+        pushUndoSnapshot()
+        workflowTriggerConstraints[position] = step.copy(isDisabled = !step.isDisabled)
+        recalculateAndNotify()
+    }
+
+    private fun confirmDeleteWorkflowTriggerConstraint(position: Int) {
+        val step = workflowTriggerConstraints.getOrNull(position) ?: return
+        val moduleName = ModuleRegistry.getModule(step.moduleId)
+            ?.metadata
+            ?.getLocalizedName(this)
+            ?: step.moduleId
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.workflow_trigger_constraints_delete_title)
+            .setMessage(getString(R.string.workflow_trigger_constraints_delete_message, moduleName))
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.common_delete) { _, _ ->
+                if (position in workflowTriggerConstraints.indices) {
+                    pushUndoSnapshot()
+                    workflowTriggerConstraints.removeAt(position)
+                    recalculateAndNotify()
+                }
+            }
+            .show()
     }
 
     private fun toggleStepEnabled(position: Int) {
@@ -1578,21 +1710,26 @@ class WorkflowEditorActivity : BaseActivity() {
             currentWorkflow?.let {
                 nameEditText.setText(it.name)
                 triggerSteps.clear()
+                workflowTriggerConstraints.clear()
                 actionSteps.clear()
                 triggerSteps.addAll(it.triggers)
+                workflowTriggerConstraints.addAll(it.triggerConstraints)
                 actionSteps.addAll(it.steps)
             }
         }
         executionTracker.syncExecutionUiForWorkflow(currentWorkflow)
 
-        val originalSize = triggerSteps.size + actionSteps.size
+        val originalSize = triggerSteps.size + workflowTriggerConstraints.size + actionSteps.size
         val cleanedTriggerSteps = triggerSteps.filter { ModuleRegistry.getModule(it.moduleId) != null }
+        val cleanedWorkflowTriggerConstraints = workflowTriggerConstraints.filter { ModuleRegistry.getModule(it.moduleId) != null }
         val cleanedActionSteps = actionSteps.filter { ModuleRegistry.getModule(it.moduleId) != null }
-        val removedCount = originalSize - cleanedTriggerSteps.size - cleanedActionSteps.size
+        val removedCount = originalSize - cleanedTriggerSteps.size - cleanedWorkflowTriggerConstraints.size - cleanedActionSteps.size
 
         if (removedCount > 0) {
             triggerSteps.clear()
             triggerSteps.addAll(cleanedTriggerSteps)
+            workflowTriggerConstraints.clear()
+            workflowTriggerConstraints.addAll(cleanedWorkflowTriggerConstraints)
             actionSteps.clear()
             actionSteps.addAll(cleanedActionSteps)
             toast(getString(R.string.editor_toast_unknown_modules_removed, removedCount))
@@ -1644,7 +1781,7 @@ class WorkflowEditorActivity : BaseActivity() {
             name = name,
             triggers = triggerSteps.toList(),
             steps = actionSteps.toList()
-        )
+        ).withTriggerConstraints(workflowTriggerConstraints.toList())
     }
 
     private fun scheduleDelayedExecution(workflow: Workflow, delayMs: Long) {
@@ -1950,7 +2087,8 @@ class WorkflowEditorActivity : BaseActivity() {
                 triggers = triggerSteps.map(::normalizeActionStep),
                 steps = actionSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) },
                 isEnabled = currentWorkflow?.isEnabled ?: true
-            ) ?: createDraftWorkflow(name)
+            )?.withTriggerConstraints(workflowTriggerConstraints.map(::normalizeActionStep))
+                ?: createDraftWorkflow(name)
             workflowManager.saveWorkflow(workflowToSave)
 
             // 如果是第一次保存新工作流，则更新当前Activity的状态
@@ -2025,15 +2163,17 @@ class WorkflowEditorActivity : BaseActivity() {
         }
 
         // 覆盖现有步骤（策略可以是追加，但通常用户希望重写）
-        if (triggerSteps.isNotEmpty() || actionSteps.isNotEmpty()) {
+        if (triggerSteps.isNotEmpty() || workflowTriggerConstraints.isNotEmpty() || actionSteps.isNotEmpty()) {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.editor_dialog_overwrite_title)
                 .setMessage(R.string.editor_dialog_overwrite_message)
                 .setPositiveButton(R.string.editor_button_overwrite) { _, _ ->
                     recordGeneratedUndo()
                     triggerSteps.clear()
+                    workflowTriggerConstraints.clear()
                     actionSteps.clear()
                     triggerSteps.addAll(workflow.triggers)
+                    workflowTriggerConstraints.addAll(workflow.triggerConstraints)
                     actionSteps.addAll(workflow.steps)
                     recalculateAndNotify()
                     toast(R.string.editor_toast_ai_workflow_applied)
@@ -2041,6 +2181,7 @@ class WorkflowEditorActivity : BaseActivity() {
                 .setNeutralButton(R.string.editor_button_append_to_end) { _, _ ->
                     recordGeneratedUndo()
                     triggerSteps.addAll(workflow.triggers)
+                    workflowTriggerConstraints.addAll(workflow.triggerConstraints)
                     actionSteps.addAll(workflow.steps)
                     recalculateAndNotify()
                     toast(R.string.editor_toast_steps_appended)
@@ -2050,6 +2191,7 @@ class WorkflowEditorActivity : BaseActivity() {
         } else {
             recordGeneratedUndo()
             triggerSteps.addAll(workflow.triggers)
+            workflowTriggerConstraints.addAll(workflow.triggerConstraints)
             actionSteps.addAll(workflow.steps)
             recalculateAndNotify()
             toast(R.string.editor_toast_ai_workflow_applied)

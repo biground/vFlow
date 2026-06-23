@@ -43,6 +43,7 @@ android {
                 arguments += listOf("-DANDROID_STL=c++_shared")
             }
         }
+        manifestPlaceholders["AMAP_API_KEY"] = amapApiKey
     }
 
     signingConfigs {
