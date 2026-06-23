@@ -187,6 +187,14 @@ fun SettingsRoute(
                     }
                 )
             },
+            onSetPressureChangeThresholdHpa = { thresholdHpa ->
+                settingsViewModel.setPressureChangeThresholdHpa(context, thresholdHpa)
+                context.startService(
+                    Intent(context, TriggerService::class.java).apply {
+                        action = TriggerService.ACTION_RELOAD_TRIGGERS
+                    }
+                )
+            },
             onSaveAmapApiKey = { apiKey ->
                 settingsViewModel.setAmapApiKey(context, apiKey)
                 context.toast(R.string.settings_amap_api_key_saved)

@@ -91,6 +91,7 @@ object ModuleRegistry {
         register(LocationTriggerModule(), context)
         register(PoseTriggerModule(), context)
         register(VoiceTriggerModule(), context)
+        register(PressureChangeTriggerModule(), context)
 
         // 约束
         register(TimeRangeConstraintModule(), context)
@@ -224,6 +225,7 @@ object ModuleRegistry {
         register(VibrationModule(), context)
         register(FlashlightModule(), context)
         register(GetBatteryStatusModule(), context)
+        register(GetPressureModule(), context)
 
         // 应用集成
         register(FlClashModule(), context)

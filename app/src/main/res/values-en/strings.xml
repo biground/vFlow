@@ -1491,4 +1491,12 @@ Note: Ensure device and web editor are on the same network
     <string name="global_variable_config_delete_confirm_message">Delete global variable \"%1$s\"?</string>
     <string name="permission_name_calendar">Calendar Permission</string>
     <string name="permission_desc_calendar">Used to read calendar events so workflows can find reminder items.</string>
+    <string name="settings_pressure_change_threshold">Pressure change trigger threshold</string>
+    <string name="settings_pressure_change_threshold_desc">Pressure rising usually means moving down; pressure falling usually means moving up.</string>
+    <string name="settings_pressure_change_threshold_value">%1$.2f hPa</string>
+    <string name="home_pressure_title">Current Pressure</string>
+    <string name="home_pressure_value">%1$.2f hPa</string>
+    <string name="home_pressure_monitor_disabled">Realtime monitoring is off</string>
+    <string name="home_pressure_monitor_unavailable">Pressure sensor is not supported</string>
+    <string name="home_pressure_waiting">Waiting for pressure...</string>
 </resources>

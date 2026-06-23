@@ -3394,5 +3394,22 @@
     <string name="label_hex_input">Enter hex color value</string>
     <string name="label_confirm">Confirm</string>
 
+    <string name="module_vflow_trigger_pressure_change_name">Pressure Change Trigger</string>
+    <string name="module_vflow_trigger_pressure_change_desc">Trigger workflows when pressure changes beyond the threshold.</string>
+    <string name="param_vflow_trigger_pressure_direction_name">Direction</string>
+    <string name="param_vflow_trigger_pressure_cooldown_name">Cooldown</string>
+    <string name="option_vflow_trigger_pressure_direction_any">Any</string>
+    <string name="option_vflow_trigger_pressure_direction_up">Up</string>
+    <string name="option_vflow_trigger_pressure_direction_down">Down</string>
+    <string name="output_vflow_trigger_pressure_direction_name">Direction</string>
+    <string name="output_vflow_trigger_pressure_pressure_name">Current Pressure</string>
+    <string name="output_vflow_trigger_pressure_delta_name">Pressure Delta</string>
+    <string name="summary_vflow_trigger_pressure_prefix">Pressure direction</string>
+    <string name="summary_vflow_trigger_pressure_cooldown">cooldown %1$d sec</string>
+    <string name="msg_vflow_trigger_pressure_triggered">Pressure change detected</string>
+    <string name="module_vflow_system_get_pressure_name">Get Current Pressure</string>
+    <string name="module_vflow_system_get_pressure_desc">Read the current pressure from the device barometer.</string>
+    <string name="output_vflow_system_get_pressure_pressure_name">Current Pressure</string>
+    <string name="summary_vflow_system_get_pressure_prefix">Get current pressure</string>
     <string name="summary_vflow_core_set_nfc">NFC</string>
 </resources>

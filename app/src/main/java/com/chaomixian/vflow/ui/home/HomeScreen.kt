@@ -37,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,7 +118,25 @@ fun HomeScreen(
     var permissionHealthRefreshJob by remember { mutableStateOf<Job?>(null) }
     var logSheetVisible by rememberSaveable { mutableStateOf(false) }
     var selectedLog by remember { mutableStateOf<LogEntry?>(null) }
+    var pressureMonitorEnabled by remember {
+        mutableStateOf(HomePressureMonitorPreferences.isEnabled(context))
+    }
+    var currentPressure by remember { mutableStateOf<Float?>(null) }
+    var pressureUnavailable by remember { mutableStateOf(false) }
     val logSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val pressureMonitor = remember(context) {
+        HomePressureSensorMonitor(
+            context = context.applicationContext,
+            onPressureChanged = {
+                currentPressure = it
+                pressureUnavailable = false
+            },
+            onUnavailable = {
+                currentPressure = null
+                pressureUnavailable = true
+            }
+        )
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -245,6 +264,18 @@ fun HomeScreen(
         onDispose {
             coreStatusRefreshJob?.cancel()
             permissionHealthRefreshJob?.cancel()
+            pressureMonitor.stop()
+        }
+    }
+
+    DisposableEffect(isActive, pressureMonitorEnabled, pressureMonitor) {
+        if (isActive && pressureMonitorEnabled) {
+            pressureMonitor.start()
+        } else {
+            pressureMonitor.stop()
+        }
+        onDispose {
+            pressureMonitor.stop()
         }
     }
 
@@ -304,6 +335,23 @@ fun HomeScreen(
                 PermissionHealthCard(
                     missingPermissionCount = uiState.missingPermissionCount,
                     onClick = openPermissionHealth,
+                )
+            }
+
+            item {
+                PressureMonitorCard(
+                    enabled = pressureMonitorEnabled,
+                    pressure = currentPressure,
+                    unavailable = pressureUnavailable,
+                    onCheckedChange = { enabled ->
+                        pressureMonitorEnabled = enabled
+                        HomePressureMonitorPreferences.setEnabled(context, enabled)
+                        if (!enabled) {
+                            pressureMonitor.stop()
+                            currentPressure = null
+                            pressureUnavailable = false
+                        }
+                    }
                 )
             }
 
@@ -704,6 +752,64 @@ private fun PermissionHealthCard(
             stringResource(R.string.home_permission_missing, missingPermissionCount)
         },
     )
+}
+
+@Composable
+private fun PressureMonitorCard(
+    enabled: Boolean,
+    pressure: Float?,
+    unavailable: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val description = when {
+        !enabled -> stringResource(R.string.home_pressure_monitor_disabled)
+        unavailable -> stringResource(R.string.home_pressure_monitor_unavailable)
+        pressure != null -> stringResource(
+            R.string.home_pressure_value,
+            pressure
+        )
+        else -> stringResource(R.string.home_pressure_waiting)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.rounded_analytics_24),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .padding(start = 16.dp)
+                    .weight(1f)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_pressure_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = description,
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onCheckedChange
+            )
+        }
+    }
 }
 
 @Composable
