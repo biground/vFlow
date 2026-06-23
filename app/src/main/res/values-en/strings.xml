@@ -1489,4 +1489,6 @@ Note: Ensure device and web editor are on the same network
     <string name="global_variable_config_invalid_value">Variable value is invalid</string>
     <string name="global_variable_config_delete_confirm_title">Delete Global Variable</string>
     <string name="global_variable_config_delete_confirm_message">Delete global variable \"%1$s\"?</string>
+    <string name="permission_name_calendar">Calendar Permission</string>
+    <string name="permission_desc_calendar">Used to read calendar events so workflows can find reminder items.</string>
 </resources>

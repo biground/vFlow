@@ -3358,6 +3358,23 @@
     <string name="param_vflow_ui_switch_trigger">Toggle trigger</string>
     <string name="param_vflow_ui_content">Content</string>
     <string name="param_vflow_ui_content_optional">Content (optional)</string>
+    <string name="module_vflow_system_find_calendar_events_name">Find Calendar Events</string>
+    <string name="module_vflow_system_find_calendar_events_desc">Read today\'s calendar events and find reminder items by keyword.</string>
+    <string name="param_vflow_system_find_calendar_events_keyword_name">Keyword</string>
+    <string name="param_vflow_system_find_calendar_events_include_description_name">Also search description</string>
+    <string name="output_vflow_system_find_calendar_events_found_name">Found</string>
+    <string name="output_vflow_system_find_calendar_events_matched_count_name">Match Count</string>
+    <string name="output_vflow_system_find_calendar_events_events_name">Today\'s Events</string>
+    <string name="output_vflow_system_find_calendar_events_matched_events_name">Matched Events</string>
+    <string name="output_vflow_system_find_calendar_events_matched_text_name">Reminder Text</string>
+    <string name="output_vflow_system_find_calendar_events_matched_raw_text_name">Raw Reminder Text</string>
+    <string name="summary_vflow_system_find_calendar_events_prefix">Find today\'s events: </string>
+    <string name="msg_vflow_system_find_calendar_events_scanning">Reading today\'s calendar events...</string>
+    <string name="msg_vflow_system_find_calendar_events_matched">Found %d matching events</string>
+    <string name="error_vflow_system_find_calendar_events_keyword_empty">Keyword is empty</string>
+    <string name="error_vflow_system_find_calendar_events_keyword_empty_desc">Enter a calendar event keyword to search.</string>
+    <string name="error_vflow_system_find_calendar_events_permission_denied">Calendar permission missing</string>
+    <string name="error_vflow_system_find_calendar_events_permission_denied_desc">Grant calendar permission and try again.</string>
 
     <!-- vflow.ui.screen_flash -->
     <string name="module_vflow_ui_screen_flash_name">Screen Flash</string>

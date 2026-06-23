@@ -145,6 +145,15 @@ object PermissionManager {
         descriptionStringRes = R.string.permission_desc_sms
     )
 
+    val CALENDAR = Permission(
+        id = Manifest.permission.READ_CALENDAR,
+        name = "日历权限",
+        description = "用于读取日历日程，以便在工作流中查找待提醒事项。",
+        type = PermissionType.RUNTIME,
+        nameStringRes = R.string.permission_name_calendar,
+        descriptionStringRes = R.string.permission_desc_calendar
+    )
+
     // 蓝牙权限 (Android 12+)
     val BLUETOOTH = Permission(
         id = Manifest.permission.BLUETOOTH_CONNECT,
@@ -237,7 +246,7 @@ object PermissionManager {
     val allKnownPermissions = listOf(
         CORE, CORE_ROOT,
         ACCESSIBILITY, NOTIFICATIONS, MICROPHONE, OVERLAY, NOTIFICATION_LISTENER_SERVICE,
-        NOTIFICATION_POLICY, STORAGE, SMS, READ_PHONE_STATE, BLUETOOTH, WRITE_SETTINGS, LOCATION, SHIZUKU,
+        NOTIFICATION_POLICY, STORAGE, SMS, CALENDAR, READ_PHONE_STATE, BLUETOOTH, WRITE_SETTINGS, LOCATION, SHIZUKU,
         IGNORE_BATTERY_OPTIMIZATIONS, EXACT_ALARM, ROOT, USAGE_STATS
     )
 
