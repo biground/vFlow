@@ -3393,5 +3393,22 @@
     <string name="error_vflow_system_find_calendar_events_keyword_empty_desc">请输入要查找的日程关键词。</string>
     <string name="error_vflow_system_find_calendar_events_permission_denied">缺少日历权限</string>
     <string name="error_vflow_system_find_calendar_events_permission_denied_desc">请授予日历权限后重试。</string>
+    <string name="module_vflow_trigger_pressure_change_name">气压变化触发器</string>
+    <string name="module_vflow_trigger_pressure_change_desc">当气压变化超过阈值时触发工作流。</string>
+    <string name="param_vflow_trigger_pressure_direction_name">方向</string>
+    <string name="param_vflow_trigger_pressure_cooldown_name">冷却时间</string>
+    <string name="option_vflow_trigger_pressure_direction_any">任意</string>
+    <string name="option_vflow_trigger_pressure_direction_up">向上</string>
+    <string name="option_vflow_trigger_pressure_direction_down">向下</string>
+    <string name="output_vflow_trigger_pressure_direction_name">方向</string>
+    <string name="output_vflow_trigger_pressure_pressure_name">当前气压</string>
+    <string name="output_vflow_trigger_pressure_delta_name">气压变化</string>
+    <string name="summary_vflow_trigger_pressure_prefix">气压变化方向</string>
+    <string name="summary_vflow_trigger_pressure_cooldown">冷却 %1$d 秒</string>
+    <string name="msg_vflow_trigger_pressure_triggered">检测到气压变化</string>
+    <string name="module_vflow_system_get_pressure_name">获取当前气压</string>
+    <string name="module_vflow_system_get_pressure_desc">读取设备气压计的当前气压值。</string>
+    <string name="output_vflow_system_get_pressure_pressure_name">当前气压</string>
+    <string name="summary_vflow_system_get_pressure_prefix">获取当前气压</string>
     <string name="summary_vflow_core_set_nfc">NFC</string>
 </resources>

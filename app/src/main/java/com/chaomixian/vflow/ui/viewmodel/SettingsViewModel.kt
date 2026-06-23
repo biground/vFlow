@@ -11,6 +11,7 @@ import com.chaomixian.vflow.core.telemetry.TelemetryManager
 import com.chaomixian.vflow.core.workflow.model.ActionStepExecutionSettings
 import com.chaomixian.vflow.core.workflow.module.triggers.AmapApiKeyPreferences
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
+import com.chaomixian.vflow.core.workflow.module.triggers.PressureTriggerPreferences
 import com.chaomixian.vflow.data.update.UpdateChecker
 import com.chaomixian.vflow.data.update.UpdateInfo
 import com.chaomixian.vflow.services.BackgroundServiceNotificationPreferences
@@ -48,6 +49,7 @@ data class SettingsUiState(
     val defaultRetryIntervalMillis: Long = ActionStepExecutionSettings.DEFAULT_RETRY_INTERVAL_MS,
     val allowShowOnLockScreen: Boolean = false,
     val locationUpdateIntervalMinutes: Int = LocationTriggerPreferences.DEFAULT_INTERVAL_MINUTES,
+    val pressureChangeThresholdHpa: Float = PressureTriggerPreferences.DEFAULT_THRESHOLD_HPA,
     val amapApiKey: String = "",
     val defaultShellMode: String = "shizuku",
     val loggingEnabled: Boolean = false,
@@ -107,6 +109,7 @@ class SettingsViewModel : ViewModel() {
                 ),
                 allowShowOnLockScreen = OverlayUiPreferences.isShowOnLockScreenAllowed(context),
                 locationUpdateIntervalMinutes = LocationTriggerPreferences.getIntervalMinutes(context),
+                pressureChangeThresholdHpa = PressureTriggerPreferences.getThresholdHpa(context),
                 amapApiKey = AmapApiKeyPreferences.getApiKey(context),
                 defaultShellMode = prefs.getString(
                     KEY_DEFAULT_SHELL_MODE,
@@ -273,6 +276,16 @@ class SettingsViewModel : ViewModel() {
             it.copy(
                 locationUpdateIntervalMinutes =
                     LocationTriggerPreferences.normalizeIntervalMinutes(minutes)
+            )
+        }
+    }
+
+    fun setPressureChangeThresholdHpa(context: Context, thresholdHpa: Float) {
+        PressureTriggerPreferences.setThresholdHpa(context, thresholdHpa)
+        _uiState.update {
+            it.copy(
+                pressureChangeThresholdHpa =
+                    PressureTriggerPreferences.normalizeThresholdHpa(thresholdHpa)
             )
         }
     }

@@ -1491,4 +1491,12 @@
     <string name="global_variable_config_delete_confirm_message">确定删除全局变量“%1$s”吗？</string>
     <string name="permission_name_calendar">日历权限</string>
     <string name="permission_desc_calendar">用于读取日历日程，以便在工作流中查找待提醒事项。</string>
+    <string name="settings_pressure_change_threshold">气压变化触发阈值</string>
+    <string name="settings_pressure_change_threshold_desc">气压上升通常表示向下移动，气压下降通常表示向上移动。</string>
+    <string name="settings_pressure_change_threshold_value">%1$.2f hPa</string>
+    <string name="home_pressure_title">当前气压</string>
+    <string name="home_pressure_value">%1$.2f hPa</string>
+    <string name="home_pressure_monitor_disabled">未开启实时监听</string>
+    <string name="home_pressure_monitor_unavailable">设备不支持气压计</string>
+    <string name="home_pressure_waiting">等待气压读数...</string>
 </resources>

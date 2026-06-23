@@ -98,6 +98,7 @@ data class SettingsScreenActions(
     val onSetAutoCheckUpdatesEnabled: (Boolean) -> Unit,
     val onSetAllowShowOnLockScreen: (Boolean) -> Unit,
     val onSetLocationUpdateIntervalMinutes: (Int) -> Unit,
+    val onSetPressureChangeThresholdHpa: (Float) -> Unit,
     val onSaveAmapApiKey: (String) -> Unit,
     val onSetApiEnabled: (Boolean) -> Unit,
     val onOpenApiSettings: () -> Unit,
@@ -202,6 +203,12 @@ fun SettingsScreen(
     val locationIntervalValueLabel = stringResource(
         R.string.settings_location_update_interval_value,
         uiState.locationUpdateIntervalMinutes
+    )
+    val pressureThresholdTitle = stringResource(R.string.settings_pressure_change_threshold)
+    val pressureThresholdSubtitle = stringResource(R.string.settings_pressure_change_threshold_desc)
+    val pressureThresholdValueLabel = stringResource(
+        R.string.settings_pressure_change_threshold_value,
+        uiState.pressureChangeThresholdHpa
     )
     val amapApiKeyTitle = stringResource(R.string.settings_amap_api_key)
     val amapApiKeySubtitle = stringResource(R.string.settings_amap_api_key_desc)
@@ -319,6 +326,7 @@ fun SettingsScreen(
         autoCheckUpdatesTitle, autoCheckUpdatesSubtitle,
         lockScreenTitle, lockScreenSubtitle,
         locationIntervalTitle, locationIntervalSubtitle, locationIntervalValueLabel,
+        pressureThresholdTitle, pressureThresholdSubtitle, pressureThresholdValueLabel,
         amapApiKeyTitle, amapApiKeySubtitle, amapApiKeyValue,
         apiEnabledTitle, apiEnabledSubtitle,
         apiSettingsTitle, apiSettingsSubtitle, apiStatusValue,
@@ -522,6 +530,18 @@ fun SettingsScreen(
                     onValueChangeFinished = {
                         actions.onSetLocationUpdateIntervalMinutes(it.roundToInt())
                     }
+                )
+                NativeSliderRow(
+                    title = pressureThresholdTitle,
+                    subtitle = pressureThresholdSubtitle,
+                    icon = Icons.Default.LocationOn,
+                    tone = languageTone(),
+                    position = SettingsGroupPosition.Middle,
+                    valueLabel = pressureThresholdValueLabel,
+                    initialSliderValue = uiState.pressureChangeThresholdHpa,
+                    valueRange = 0.05f..5.00f,
+                    steps = 98,
+                    onValueChangeFinished = { actions.onSetPressureChangeThresholdHpa(it) }
                 )
                 NativeEntryRow(
                     title = amapApiKeyTitle,
