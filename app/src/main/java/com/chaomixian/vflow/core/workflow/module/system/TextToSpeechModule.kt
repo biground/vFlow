@@ -3,6 +3,10 @@
 package com.chaomixian.vflow.core.workflow.module.system
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.chaomixian.vflow.R
@@ -13,9 +17,10 @@ import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.VBoolean
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.*
 import kotlin.coroutines.resume
 import kotlin.math.max
@@ -81,6 +86,9 @@ class TextToSpeechModule : BaseModule() {
             "替换" to QUEUE_FLUSH,
             "追加" to QUEUE_ADD
         )
+
+        private const val TTS_INIT_TIMEOUT_MS = 5_000L
+        private const val SETTING_TTS_DEFAULT_SYNTH = "tts_default_synth"
     }
 
     override val id = "vflow.device.text_to_speech"
@@ -272,15 +280,15 @@ class TextToSpeechModule : BaseModule() {
 
         onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_device_text_to_speech_initializing)))
 
-        // 初始化TTS
-        val tts = TextToSpeech(appContext) { status ->
-            // 初始化完成回调
+        val initResult = initializeTextToSpeech()
+        if (initResult !is TextToSpeechInitResult.Ready) {
+            return ExecutionResult.Failure(
+                appContext.getString(R.string.error_vflow_device_text_to_speech_init_failed),
+                TextToSpeechSupport.describeInitFailure((initResult as TextToSpeechInitResult.Failed).status)
+            )
         }
 
-        // 等待TTS初始化完成
-        kotlinx.coroutines.delay(500)
-
-        // 注意：如果TTS初始化失败，后续的speak()会返回错误
+        val tts = initResult.tts
 
         return try {
             // 设置语言
@@ -326,20 +334,32 @@ class TextToSpeechModule : BaseModule() {
 
                 try {
                     val speakResult = withTimeout(timeoutMs) {
-                        suspendCancellableCoroutine<Boolean> { continuation ->
+                        suspendCancellableCoroutine<TextToSpeechSpeakResult> { continuation ->
                             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                                 override fun onStart(utteranceId: String?) {}
                                 override fun onStop(utteranceId: String?, interrupted: Boolean) {
                                     if (interrupted) {
                                         // 被中断时也视为完成
-                                        continuation.resume(true)
+                                        continuation.resumeIfActive(TextToSpeechSpeakResult.Success)
                                     }
                                 }
                                 override fun onDone(utteranceId: String?) {
-                                    continuation.resume(true)
+                                    continuation.resumeIfActive(TextToSpeechSpeakResult.Success)
                                 }
                                 override fun onError(utteranceId: String?) {
-                                    continuation.resume(false)
+                                    continuation.resumeIfActive(
+                                        TextToSpeechSpeakResult.Failed(
+                                            TextToSpeechSupport.describeSpeakError(null)
+                                        )
+                                    )
+                                }
+
+                                override fun onError(utteranceId: String?, errorCode: Int) {
+                                    continuation.resumeIfActive(
+                                        TextToSpeechSpeakResult.Failed(
+                                            TextToSpeechSupport.describeSpeakError(errorCode)
+                                        )
+                                    )
                                 }
                             })
 
@@ -351,20 +371,25 @@ class TextToSpeechModule : BaseModule() {
                             )
 
                             if (result != TextToSpeech.SUCCESS) {
-                                continuation.resume(false)
+                                continuation.resumeIfActive(
+                                    TextToSpeechSpeakResult.Failed(
+                                        TextToSpeechSupport.describeSpeakError(result)
+                                    )
+                                )
                             }
                         }
                     }
 
                     tts.shutdown()
 
-                    if (speakResult) {
-                        onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_device_text_to_speech_completed), 100))
-                        ExecutionResult.Success(mapOf("success" to VBoolean(true)))
-                    } else {
-                        ExecutionResult.Failure(
+                    when (speakResult) {
+                        TextToSpeechSpeakResult.Success -> {
+                            onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_device_text_to_speech_completed), 100))
+                            ExecutionResult.Success(mapOf("success" to VBoolean(true)))
+                        }
+                        is TextToSpeechSpeakResult.Failed -> ExecutionResult.Failure(
                             appContext.getString(R.string.error_vflow_device_text_to_speech_failed),
-                            appContext.getString(R.string.error_vflow_device_text_to_speech_unknown)
+                            speakResult.message
                         )
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -386,14 +411,25 @@ class TextToSpeechModule : BaseModule() {
                     override fun onError(utteranceId: String?) {
                         tts.shutdown()
                     }
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        tts.shutdown()
+                    }
                 })
 
-                tts.speak(
+                val speakResult = tts.speak(
                     resolvedText,
                     if (queueMode == QUEUE_FLUSH) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
                     null,
                     "vflow_tts_${System.currentTimeMillis()}"
                 )
+
+                if (speakResult != TextToSpeech.SUCCESS) {
+                    tts.shutdown()
+                    return ExecutionResult.Failure(
+                        appContext.getString(R.string.error_vflow_device_text_to_speech_failed),
+                        TextToSpeechSupport.describeSpeakError(speakResult)
+                    )
+                }
 
                 onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_device_text_to_speech_started), 100))
                 ExecutionResult.Success(mapOf("success" to VBoolean(true)))
@@ -419,6 +455,105 @@ class TextToSpeechModule : BaseModule() {
                 appContext.getString(R.string.error_vflow_device_text_to_speech_failed),
                 e.localizedMessage ?: appContext.getString(R.string.error_vflow_device_text_to_speech_unknown)
             )
+        }
+    }
+
+    private suspend fun initializeTextToSpeech(): TextToSpeechInitResult {
+        var tts: TextToSpeech? = null
+        val enginePackage = resolveTextToSpeechEnginePackage()
+        val status = withTimeoutOrNull(TTS_INIT_TIMEOUT_MS) {
+            suspendCancellableCoroutine<Int> { continuation ->
+                val created = TextToSpeech(appContext, { initStatus ->
+                    continuation.resumeIfActive(initStatus)
+                }, enginePackage)
+                tts = created
+                continuation.invokeOnCancellation {
+                    created.shutdown()
+                }
+            }
+        }
+
+        val initializedTts = tts
+        return if (status == TextToSpeech.SUCCESS && initializedTts != null) {
+            TextToSpeechInitResult.Ready(initializedTts)
+        } else {
+            initializedTts?.shutdown()
+            TextToSpeechInitResult.Failed(status)
+        }
+    }
+
+    private fun <T> CancellableContinuation<T>.resumeIfActive(value: T) {
+        if (isActive) {
+            resume(value)
+        }
+    }
+
+    private fun resolveTextToSpeechEnginePackage(): String? {
+        val defaultEngine = Settings.Secure.getString(
+            appContext.contentResolver,
+            SETTING_TTS_DEFAULT_SYNTH
+        )
+        val availableEngines = queryTextToSpeechEnginePackages()
+        return TextToSpeechSupport.selectEnginePackage(defaultEngine, availableEngines)
+    }
+
+    private fun queryTextToSpeechEnginePackages(): List<String> {
+        val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
+        val services = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            appContext.packageManager.queryIntentServices(
+                intent,
+                PackageManager.ResolveInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appContext.packageManager.queryIntentServices(intent, 0)
+        }
+
+        return services
+            .mapNotNull { it.serviceInfo?.packageName }
+            .distinct()
+    }
+}
+
+private sealed class TextToSpeechInitResult {
+    data class Ready(val tts: TextToSpeech) : TextToSpeechInitResult()
+    data class Failed(val status: Int?) : TextToSpeechInitResult()
+}
+
+private sealed class TextToSpeechSpeakResult {
+    data object Success : TextToSpeechSpeakResult()
+    data class Failed(val message: String) : TextToSpeechSpeakResult()
+}
+
+internal object TextToSpeechSupport {
+    fun selectEnginePackage(defaultEngine: String?, availableEngines: List<String>): String? {
+        val installedEngines = availableEngines.filter { it.isNotBlank() }
+        val normalizedDefault = defaultEngine?.takeIf { it.isNotBlank() }
+        return when {
+            normalizedDefault != null && normalizedDefault in installedEngines -> normalizedDefault
+            else -> installedEngines.firstOrNull()
+        }
+    }
+
+    fun describeInitFailure(status: Int?): String {
+        return when (status) {
+            null -> "TTS初始化超时"
+            else -> "TTS引擎初始化失败，状态码: $status"
+        }
+    }
+
+    fun describeSpeakError(errorCode: Int?): String {
+        return when (errorCode) {
+            null -> "TTS引擎未提供错误码"
+            TextToSpeech.ERROR -> "TTS引擎返回通用错误"
+            TextToSpeech.ERROR_INVALID_REQUEST -> "TTS请求无效"
+            TextToSpeech.ERROR_NETWORK -> "TTS网络错误"
+            TextToSpeech.ERROR_NETWORK_TIMEOUT -> "TTS网络超时"
+            TextToSpeech.ERROR_NOT_INSTALLED_YET -> "TTS语音数据尚未安装"
+            TextToSpeech.ERROR_OUTPUT -> "TTS音频输出失败"
+            TextToSpeech.ERROR_SERVICE -> "TTS服务不可用"
+            TextToSpeech.ERROR_SYNTHESIS -> "TTS语音合成失败"
+            else -> "TTS引擎错误码: $errorCode"
         }
     }
 }
