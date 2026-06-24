@@ -24,12 +24,16 @@ class TextToSpeechSupportTest {
     @Test
     fun `init failures distinguish timeout from engine failure`() {
         assertEquals(
-            "TTS初始化超时",
+            "TTS初始化超时。请手动打开系统文字转语音设置，选择可用引擎并测试后重试。",
             TextToSpeechSupport.describeInitFailure(null)
         )
         assertEquals(
-            "TTS引擎初始化失败，状态码: -1",
+            "TTS引擎初始化失败，状态码: -1。请手动打开系统文字转语音设置，选择可用引擎并测试后重试。",
             TextToSpeechSupport.describeInitFailure(TextToSpeech.ERROR)
+        )
+        assertEquals(
+            "TTS引擎初始化失败，状态码: -1。已打开系统文字转语音设置，请选择可用引擎并测试后重试。",
+            TextToSpeechSupport.describeInitFailure(TextToSpeech.ERROR, settingsOpened = true)
         )
     }
 
@@ -73,6 +77,18 @@ class TextToSpeechSupportTest {
                 defaultEngine = null,
                 availableEngines = listOf("com.xiaomi.mibrain.speech", "com.google.android.tts")
             )
+        )
+    }
+
+    @Test
+    fun `tts settings recovery actions prefer tts settings then general fallbacks`() {
+        assertEquals(
+            listOf(
+                "com.android.settings.TTS_SETTINGS",
+                android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS,
+                android.provider.Settings.ACTION_SETTINGS
+            ),
+            TextToSpeechSupport.settingsRecoveryActions()
         )
     }
 }
