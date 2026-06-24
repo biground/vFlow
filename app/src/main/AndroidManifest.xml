@@ -68,6 +68,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
         </intent>
+        <!-- 查询系统 TTS 引擎，用于朗读文本模块在默认引擎失败时尝试其他已安装引擎 -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
 
