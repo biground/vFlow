@@ -1,7 +1,6 @@
 // 文件: main/java/com/chaomixian/vflow/core/workflow/module/triggers/handlers/NotificationTriggerHandler.kt
 package com.chaomixian.vflow.core.workflow.module.triggers.handlers
 
-import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
@@ -9,6 +8,7 @@ import android.service.notification.StatusBarNotification
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.types.basic.VDictionary
 import com.chaomixian.vflow.core.types.basic.VString
+import com.chaomixian.vflow.core.workflow.module.notification.NotificationTextExtractor
 import com.chaomixian.vflow.core.workflow.module.triggers.NotificationTriggerModule
 import com.chaomixian.vflow.services.VFlowNotificationListenerService
 import kotlinx.coroutines.launch
@@ -26,7 +26,15 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
             // 触发器处理器通常在后台线程工作，这里也保持一致
             // 注意：因为 onNotificationPosted 是静态的，它无法直接访问 triggerScope
             // 这是一个设计上的权衡，实际触发在下面的 checkAndExecute 中完成
-            instance?.handleNotification(sbn)
+            val activeInstance = instance
+            if (activeInstance == null) {
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "notification-posted-no-active-handler package=${sbn.packageName} key=${sbn.key}"
+                )
+                return
+            }
+            activeInstance.handleNotification(sbn)
         }
 
         /**
@@ -35,6 +43,7 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
          */
         fun onListenerConnected(service: NotificationListenerService) {
             DebugLogger.i(TAG, "VFlowNotificationListenerService 已连接。")
+            DebugLogger.workflowDiagnostic(TAG, "listener-connected")
             notificationListener = service
         }
 
@@ -43,6 +52,7 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
          */
         fun onListenerDisconnected() {
             DebugLogger.w(TAG, "VFlowNotificationListenerService 已断开连接。")
+            DebugLogger.workflowDiagnostic(TAG, "listener-disconnected")
             notificationListener = null
         }
 
@@ -54,6 +64,10 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
     override fun startListening(context: Context) {
         instance = this
         DebugLogger.d(TAG, "开始监听通知事件。请确保通知使用权已授予。")
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "start-listening activeTriggers=${listeningTriggers.size} listenerConnected=${notificationListener != null}"
+        )
         // 实际的监听由 VFlowNotificationListenerService 完成，这里只需标记为活动状态
 
         // 如果服务当前未连接，主动请求系统重新绑定
@@ -74,16 +88,21 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
     override fun stopListening(context: Context) {
         instance = null
         DebugLogger.d(TAG, "停止监听通知事件。")
+        DebugLogger.workflowDiagnostic(TAG, "stop-listening")
     }
 
     private fun handleNotification(sbn: StatusBarNotification) {
         val notification = sbn.notification ?: return
-        val extras = notification.extras
         val packageName = sbn.packageName
-        val title = extras.getString(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val content = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        val text = NotificationTextExtractor.from(notification)
+        val title = text.title
+        val content = text.content
 
         DebugLogger.d(TAG, "收到通知: [$packageName] $title: $content")
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "notification-posted package=$packageName key=${sbn.key} activeTriggers=${listeningTriggers.size}"
+        )
 
         triggerScope.launch {
             listeningTriggers.forEach { trigger ->
@@ -105,16 +124,44 @@ class NotificationTriggerHandler : ListeningTriggerHandler() {
                 }
                 val titleMatches = matchesTextFilter(title, titleFilter, titleFilterType)
                 val contentMatches = matchesTextFilter(content, contentFilter, contentFilterType)
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "notification-match workflowId=${trigger.workflowId} workflow=${trigger.workflowName} " +
+                        "triggerId=${trigger.stepId} " +
+                        NotificationTextExtractor.describeDiagnostic(
+                            packageName = packageName,
+                            title = title,
+                            content = content,
+                            rawFields = text.rawFields,
+                            appMatches = appMatches,
+                            titleMatches = titleMatches,
+                            contentMatches = contentMatches
+                        )
+                )
 
                 if (appMatches && titleMatches && contentMatches) {
                     DebugLogger.i(TAG, "通知满足条件，触发工作流 '${trigger.workflowName}'")
+                    val appContext = notificationListener?.applicationContext
+                    if (appContext == null) {
+                        DebugLogger.workflowDiagnostic(
+                            TAG,
+                            "notification-trigger-blocked-no-context workflowId=${trigger.workflowId} " +
+                                "workflow=${trigger.workflowName} triggerId=${trigger.stepId}"
+                        )
+                        return@forEach
+                    }
                     val triggerData = VDictionary(mapOf(
                         "package_name" to VString(packageName),
                         "title" to VString(title),
                         "content" to VString(content),
                         "id" to VString(sbn.key)
                     ))
-                    executeTrigger(notificationListener?.applicationContext ?: return@forEach, trigger, triggerData)
+                    DebugLogger.workflowDiagnostic(
+                        TAG,
+                        "notification-trigger-dispatch workflowId=${trigger.workflowId} " +
+                            "workflow=${trigger.workflowName} triggerId=${trigger.stepId}"
+                    )
+                    executeTrigger(appContext, trigger, triggerData)
                 }
             }
         }

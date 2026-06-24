@@ -91,6 +91,10 @@ class TriggerService : Service() {
         // 在服务创建时就注册并启动所有处理器
         registerAndStartHandlers()
         DebugLogger.d(TAG, "TriggerService 已创建并启动了 ${triggerHandlers.size} 个触发器处理器。")
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "service-created handlerCount=${triggerHandlers.size} handlers=${triggerHandlers.keys.joinToString()}"
+        )
 
         // 首次启动时，加载所有活动的触发器
         loadAllActiveTriggers()
@@ -148,6 +152,10 @@ class TriggerService : Service() {
 
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "service-onStartCommand action=${intent?.action} flags=$flags startId=$startId"
+        )
         // 确保无论什么 Action，都先检查并正确设置前台状态
         updateForegroundState()
 
@@ -222,13 +230,22 @@ class TriggerService : Service() {
             // 通过工厂函数创建处理器实例
             val handler = factory()
             triggerHandlers[triggerId] = handler
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "handler-registered triggerType=$triggerId handler=${handler::class.java.simpleName}"
+            )
         }
         // 启动所有处理器
-        triggerHandlers.values.forEach { it.start(this) }
+        triggerHandlers.forEach { (triggerId, handler) ->
+            DebugLogger.workflowDiagnostic(TAG, "handler-start triggerType=$triggerId")
+            handler.start(this)
+        }
     }
 
     private fun reloadAllHandlers() {
-        triggerHandlers.values.forEach { handler ->
+        DebugLogger.workflowDiagnostic(TAG, "reload-all-handlers currentCount=${triggerHandlers.size}")
+        triggerHandlers.forEach { (triggerId, handler) ->
+            DebugLogger.workflowDiagnostic(TAG, "handler-stop-for-reload triggerType=$triggerId")
             runCatching { handler.stop(this) }
         }
         triggerHandlers.clear()
@@ -242,6 +259,11 @@ class TriggerService : Service() {
     private fun loadAllActiveTriggers() {
         val activeWorkflows = workflowManager.getAllWorkflows().filter { it.isEnabled }
         DebugLogger.d(TAG, "TriggerService 首次启动，加载 ${activeWorkflows.size} 个活动的触发器。")
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "load-active-triggers workflowCount=${activeWorkflows.size} " +
+                "workflowIds=${activeWorkflows.joinToString { it.id }}"
+        )
         activeWorkflows.forEach { workflow ->
             // 复用变更逻辑，确保启动时也进行权限检查
             handleWorkflowChanged(workflow, emptyList())
@@ -262,13 +284,30 @@ class TriggerService : Service() {
             val handler = triggerHandlers[triggerRef.type] ?: return@mapNotNull null
             handler to triggerRef.triggerId
         }
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "workflow-changed workflowId=${newWorkflow.id} workflow=${newWorkflow.name} " +
+                "enabled=${newWorkflow.isEnabled} newTriggerCount=${newHandlers.size} " +
+                "oldTriggerCount=${oldHandlers.size}"
+        )
 
         if (oldHandlers.isNotEmpty()) {
             DebugLogger.d(TAG, "准备更新，正在从处理器中移除旧版: ${newWorkflow.name}")
-            oldHandlers.forEach { (handler, triggerId) -> handler.removeTrigger(this, triggerId) }
+            oldHandlers.forEach { (handler, triggerId) ->
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "handler-remove-trigger workflowId=${newWorkflow.id} workflow=${newWorkflow.name} " +
+                        "triggerId=$triggerId handler=${handler::class.java.simpleName}"
+                )
+                handler.removeTrigger(this, triggerId)
+            }
         }
 
         if (newHandlers.isEmpty()) {
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "workflow-no-auto-trigger-handlers workflowId=${newWorkflow.id} workflow=${newWorkflow.name}"
+            )
             return
         }
 
@@ -278,6 +317,12 @@ class TriggerService : Service() {
             if (missingPermissions.isEmpty()) {
                 DebugLogger.d(TAG, "权限正常，正在向处理器添加/更新: ${newWorkflow.name}")
                 newHandlers.forEach { (handler, trigger) ->
+                    DebugLogger.workflowDiagnostic(
+                        TAG,
+                        "handler-add-trigger workflowId=${trigger.workflowId} workflow=${trigger.workflowName} " +
+                            "triggerId=${trigger.stepId} triggerType=${trigger.type} " +
+                            "handler=${handler::class.java.simpleName}"
+                    )
                     handler.addTrigger(this, trigger)
                 }
                 if (newWorkflow.wasEnabledBeforePermissionsLost) {
@@ -286,18 +331,34 @@ class TriggerService : Service() {
                 }
             } else {
                 DebugLogger.d(TAG, "工作流 '${newWorkflow.name}' 缺少权限，转入后台尝试恢复。")
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "workflow-missing-permissions workflowId=${newWorkflow.id} workflow=${newWorkflow.name} " +
+                        "permissions=${missingPermissions.joinToString { it.id }}"
+                )
                 serviceScope.launch {
                     recoverWorkflowPermissionsAndApplyState(newWorkflow.id)
                 }
             }
         } else {
             DebugLogger.d(TAG, "工作流 '${newWorkflow.name}' 已被禁用，正在从处理器中移除。")
-            newHandlers.forEach { (handler, trigger) -> handler.removeTrigger(this, trigger.triggerId) }
+            newHandlers.forEach { (handler, trigger) ->
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "workflow-disabled-remove-trigger workflowId=${trigger.workflowId} " +
+                        "workflow=${trigger.workflowName} triggerId=${trigger.triggerId}"
+                )
+                handler.removeTrigger(this, trigger.triggerId)
+            }
         }
     }
 
     private fun handleWorkflowRemoved(oldTriggerRefs: List<WorkflowTriggerRef>) {
         oldTriggerRefs.forEach { triggerRef ->
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "workflow-removed-remove-trigger triggerType=${triggerRef.type} triggerId=${triggerRef.triggerId}"
+            )
             triggerHandlers[triggerRef.type]?.removeTrigger(this, triggerRef.triggerId)
         }
     }
@@ -317,6 +378,10 @@ class TriggerService : Service() {
 
             if (remainingPermissions.isEmpty()) {
                 DebugLogger.d(TAG, "权限恢复成功，正在向处理器添加/更新: ${latestWorkflow.name}")
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "workflow-permission-recovery-success workflowId=${latestWorkflow.id} workflow=${latestWorkflow.name}"
+                )
                 latestHandlers.forEach { (handler, trigger) ->
                     handler.addTrigger(this@TriggerService, trigger)
                 }
@@ -328,10 +393,20 @@ class TriggerService : Service() {
                     TAG,
                     "工作流 '${latestWorkflow.name}' 的无障碍服务暂未连接，但系统设置中仍已启用；跳过自动禁用，等待服务恢复。"
                 )
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "workflow-permission-recovery-transient workflowId=${latestWorkflow.id} " +
+                        "workflow=${latestWorkflow.name} permissions=${remainingPermissions.joinToString { it.id }}"
+                )
             } else {
                 DebugLogger.w(
                     TAG,
                     "工作流 '${latestWorkflow.name}' 因缺少权限 (${remainingPermissions.joinToString { it.name }}) 将被自动禁用。"
+                )
+                DebugLogger.workflowDiagnostic(
+                    TAG,
+                    "workflow-permission-recovery-failed workflowId=${latestWorkflow.id} " +
+                        "workflow=${latestWorkflow.name} permissions=${remainingPermissions.joinToString { it.id }}"
                 )
                 workflowManager.saveWorkflow(
                     latestWorkflow.copy(
@@ -371,6 +446,7 @@ class TriggerService : Service() {
         // 服务销毁时，取消协程作用域
         serviceScope.cancel()
         DebugLogger.d(TAG, "TriggerService 已销毁。")
+        DebugLogger.workflowDiagnostic(TAG, "service-destroyed")
     }
 
     /**

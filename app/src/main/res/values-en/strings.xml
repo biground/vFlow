@@ -168,6 +168,9 @@
     <string name="settings_section_debugging">Debugging</string>
     <string name="settings_switch_enable_logging">Record Debug Logs</string>
     <string name="settings_switch_enable_logging_desc">When enabled, all app logs will be recorded in memory until the app is force stopped. Slightly increases memory usage.</string>
+    <string name="settings_switch_workflow_diagnostic_logging">Workflow Diagnostic Logs</string>
+    <string name="settings_switch_workflow_diagnostic_logging_summary">Record trigger, constraint, execution, and lifecycle details</string>
+    <string name="settings_switch_workflow_diagnostic_logging_desc">When enabled, records dense workflow diagnostics only, including trigger events, filter decisions, permission recovery, constraint evaluation, execution start and finish, and background service lifecycle. Use it for automatic trigger troubleshooting and keep it off normally.</string>
     <string name="settings_switch_enable_telemetry">Enable telemetry</string>
     <string name="settings_switch_enable_telemetry_summary">Help diagnose crashes and performance issues</string>
     <string name="settings_switch_enable_telemetry_desc">When enabled, anonymous device info, crash reports, and performance metrics are collected for troubleshooting. Data is processed by the Umeng SDK.</string>
@@ -463,6 +466,8 @@
     <string name="settings_toast_operation_failed">Operation failed, please check Shell permissions</string>
     <string name="settings_toast_logging_enabled">Debug logging enabled</string>
     <string name="settings_toast_logging_disabled">Debug logging disabled and cleared</string>
+    <string name="settings_toast_workflow_diagnostic_logging_enabled">Workflow diagnostic logging enabled</string>
+    <string name="settings_toast_workflow_diagnostic_logging_disabled">Workflow diagnostic logging disabled</string>
     <string name="settings_toast_logs_cleared">Logs cleared</string>
     <string name="settings_toast_shizuku_not_active">Please activate Shizuku first</string>
     <string name="settings_toast_diagnostic_running">Running diagnostics...</string>

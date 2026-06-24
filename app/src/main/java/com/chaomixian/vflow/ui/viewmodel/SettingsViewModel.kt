@@ -54,6 +54,7 @@ data class SettingsUiState(
     val amapApiKey: String = "",
     val defaultShellMode: String = "shizuku",
     val loggingEnabled: Boolean = false,
+    val workflowDiagnosticLoggingEnabled: Boolean = false,
     val telemetryEnabled: Boolean = false,
     val isShizukuActive: Boolean = false,
     val isRootAvailable: Boolean = false,
@@ -118,6 +119,7 @@ class SettingsViewModel : ViewModel() {
                     DEFAULT_SHELL_MODE
                 ) ?: DEFAULT_SHELL_MODE,
                 loggingEnabled = DebugLogger.isLoggingEnabled(),
+                workflowDiagnosticLoggingEnabled = DebugLogger.isWorkflowDiagnosticLoggingEnabled(),
                 telemetryEnabled = TelemetryManager.isEnabled(context),
                 isShizukuActive = ShellManager.isShizukuActive(context),
                 accessibilityDisguiseEnabled = prefs.getBoolean(KEY_ACCESSIBILITY_DISGUISE, false),
@@ -325,6 +327,11 @@ class SettingsViewModel : ViewModel() {
     fun setLoggingEnabled(context: Context, enabled: Boolean) {
         DebugLogger.setLoggingEnabled(enabled, context)
         _uiState.update { it.copy(loggingEnabled = enabled) }
+    }
+
+    fun setWorkflowDiagnosticLoggingEnabled(context: Context, enabled: Boolean) {
+        DebugLogger.setWorkflowDiagnosticLoggingEnabled(enabled, context)
+        _uiState.update { it.copy(workflowDiagnosticLoggingEnabled = enabled) }
     }
 
     fun setTelemetryEnabled(context: Context, enabled: Boolean) {
