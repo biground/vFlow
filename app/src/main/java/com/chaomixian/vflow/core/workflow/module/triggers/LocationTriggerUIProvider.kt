@@ -309,6 +309,9 @@ class LocationTriggerUIProvider : ModuleUIProvider {
             )
         )
         holder.selectedFenceId = saved?.id.orEmpty()
+        saved?.let {
+            holder.selectedFenceText.text = it.name
+        }
         return holder.selectedFenceId
     }
 }
