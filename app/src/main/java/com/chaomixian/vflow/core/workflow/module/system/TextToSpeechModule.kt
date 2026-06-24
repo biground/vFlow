@@ -463,14 +463,21 @@ class TextToSpeechModule : BaseModule() {
 
     private suspend fun initializeTextToSpeech(): TextToSpeechInitResult {
         val engineCandidates = resolveTextToSpeechEnginePackages()
+        DebugLogger.i("TextToSpeechModule", "TTS候选引擎: ${engineCandidates.joinToString().ifBlank { "系统默认" }}")
         val candidates = engineCandidates.ifEmpty { listOf(null) }
         var lastStatus: Int? = null
 
         for (enginePackage in candidates) {
             val result = initializeTextToSpeech(enginePackage)
             when (result) {
-                is TextToSpeechInitResult.Ready -> return result
-                is TextToSpeechInitResult.Failed -> lastStatus = result.status
+                is TextToSpeechInitResult.Ready -> {
+                    DebugLogger.i("TextToSpeechModule", "TTS引擎初始化成功: ${enginePackage ?: "系统默认"}")
+                    return result
+                }
+                is TextToSpeechInitResult.Failed -> {
+                    DebugLogger.w("TextToSpeechModule", "TTS引擎初始化失败: ${enginePackage ?: "系统默认"}, status=${result.status}")
+                    lastStatus = result.status
+                }
             }
         }
 
