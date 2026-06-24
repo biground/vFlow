@@ -64,6 +64,13 @@ class LocationTriggerModule : BaseModule() {
     override fun getInputs(): List<InputDefinition> = listOf(
         EVENT_INPUT,
         InputDefinition(
+            id = "fence_id",
+            name = "围栏 ID",
+            staticType = ParameterType.STRING,
+            defaultValue = "",
+            nameStringRes = R.string.param_vflow_trigger_location_fence_id_name
+        ),
+        InputDefinition(
             id = "latitude",
             name = "纬度",
             staticType = ParameterType.NUMBER,
@@ -116,9 +123,9 @@ class LocationTriggerModule : BaseModule() {
 
     override fun getSummary(context: Context, step: ActionStep): CharSequence {
         val event = EVENT_INPUT.normalizeEnumValue(step.parameters["event"] as? String) ?: EVENT_ENTER
-        val latitude = step.parameters["latitude"] as? Double ?: 0.0
-        val longitude = step.parameters["longitude"] as? Double ?: 0.0
-        val radius = step.parameters["radius"] as? Double ?: 500.0
+        val latitude = LocationTriggerConfigResolver.numberParameter(step.parameters, "latitude") ?: 0.0
+        val longitude = LocationTriggerConfigResolver.numberParameter(step.parameters, "longitude") ?: 0.0
+        val radius = LocationTriggerConfigResolver.numberParameter(step.parameters, "radius") ?: 500.0
         val locationName = step.parameters["location_name"] as? String ?: ""
 
         val eventPill = PillUtil.createPillFromParam(event, getInputs().find { it.id == "event" }, isModuleOption = true)

@@ -124,6 +124,13 @@
     <string name="settings_location_update_interval">Location trigger interval</string>
     <string name="settings_location_update_interval_desc">Fixed check interval for Accurate mode, also used as the active-location reference near fences in Power saving mode.</string>
     <string name="settings_location_update_interval_value">%1$d min</string>
+    <string name="settings_location_fences">Location fences</string>
+    <string name="settings_location_fences_desc">Manage reusable fences for location triggers.</string>
+    <string name="settings_location_fences_count">%1$d saved</string>
+    <string name="settings_location_fences_empty">No saved fences yet</string>
+    <string name="settings_location_fence_detail">Lat %1$.6f, lon %2$.6f, radius %3$d m</string>
+    <string name="settings_location_fence_edit_title">Edit location fence</string>
+    <string name="settings_location_fence_name">Fence name</string>
     <string name="settings_amap_api_key">AMap API Key</string>
     <string name="settings_amap_api_key_desc">Used by the location trigger map picker. Apply for a key with this app package and signing SHA1.</string>
     <string name="settings_amap_api_key_configured">Configured</string>
@@ -1080,6 +1087,8 @@
     <string name="workflow_trigger_constraints_delete_title">Delete trigger constraint</string>
     <string name="workflow_trigger_constraints_delete_message">Delete trigger constraint “%1$s”?</string>
     <string name="button_pick_location_on_map">Pick on map</string>
+    <string name="button_select_location_fence">Choose saved fence</string>
+    <string name="location_trigger_fence_auto_save_hint">A fence will be created or updated when the trigger is saved</string>
     <string name="amap_picker_missing_key_title">AMap key is missing</string>
     <string name="amap_picker_missing_key_message">Configure an AMap API Key in Settings before using map picking.</string>
     <string name="amap_picker_confirm">Use this location</string>

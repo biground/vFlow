@@ -6,14 +6,15 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.location.Location
 import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.logging.LocationTriggerLogManager
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
+import com.chaomixian.vflow.core.workflow.module.triggers.AmapLocationProvider
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationFenceStore
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerData
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerConfigResolver
+import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerFenceResolution
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerModule
 import com.chaomixian.vflow.core.workflow.module.triggers.LocationTriggerPreferences
 import kotlinx.coroutines.Job
@@ -23,8 +24,9 @@ import java.util.Locale
 
 class LocationTriggerHandler : ListeningTriggerHandler() {
 
-    private lateinit var locationManager: LocationManager
     private lateinit var stateStore: GeofenceStateStore
+    private lateinit var fenceStore: LocationFenceStore
+    private lateinit var amapLocationProvider: AmapLocationProvider
     private var currentLocationListener: LocationListener? = null
     private var coarseCheckListener: LocationListener? = null
     private var scheduledCoarseCheckJob: Job? = null
@@ -51,8 +53,9 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
 
     override fun startListening(context: Context) {
         logDebug("启动位置监听")
-        locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         stateStore = GeofenceStateStore(context)
+        fenceStore = LocationFenceStore(context)
+        amapLocationProvider = AmapLocationProvider(context)
         // 初始使用被动监听
         switchToPassiveListening(context)
     }
@@ -61,30 +64,31 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         logDebug("停止位置监听")
         scheduledCoarseCheckJob?.cancel()
         scheduledCoarseCheckJob = null
+        if (::amapLocationProvider.isInitialized) {
+            amapLocationProvider.stopAll()
+        }
         removeCoarseCheckListener()
         clearContinuousLocationListener()
     }
 
     private fun clearContinuousLocationListener() {
         currentLocationListener?.let {
-            try {
-                locationManager.removeUpdates(it)
-            } catch (e: Exception) {
-                logError("移除位置监听失败", e)
-            }
+            logDebug("清理旧版系统位置监听")
         }
         currentLocationListener = null
+        if (::amapLocationProvider.isInitialized) {
+            amapLocationProvider.stopContinuous()
+        }
     }
 
     private fun removeCoarseCheckListener() {
         coarseCheckListener?.let {
-            try {
-                locationManager.removeUpdates(it)
-            } catch (e: Exception) {
-                logError("移除粗定位监听失败", e)
-            }
+            logDebug("清理旧版系统粗定位监听")
         }
         coarseCheckListener = null
+        if (::amapLocationProvider.isInitialized) {
+            amapLocationProvider.stopOnce()
+        }
     }
 
     /**
@@ -100,45 +104,13 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         clearContinuousLocationListener()
         currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE
 
-        currentLocationListener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                handleLocationUpdate(context, location)
-            }
-
-            override fun onProviderEnabled(provider: String) {
-                logDebug("位置提供者已启用: $provider")
-            }
-
-            override fun onProviderDisabled(provider: String) {
-                logWarning("位置提供者已禁用: $provider")
-            }
-
-            @Deprecated("Deprecated in Android API")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-            }
-        }
-
-        try {
-            // 被动定位：复用其他应用请求的位置更新，几乎不耗电
-            // 必须在主线程调用 requestLocationUpdates
-            Handler(Looper.getMainLooper()).post {
-                try {
-                    locationManager.requestLocationUpdates(
-                        LocationManager.PASSIVE_PROVIDER,
-                        MIN_TIME_UPDATE_PASSIVE,
-                        MIN_DISTANCE_UPDATE_PASSIVE,
-                        currentLocationListener!!
-                    )
-                    logInfo("被动监听已启动")
-                } catch (e: Exception) {
-                    logError("启动被动监听失败", e)
-                }
-            }
-        } catch (e: SecurityException) {
-            logError("缺少位置权限", e)
-        } catch (e: Exception) {
-            logError("启动被动监听失败", e)
-        }
+        amapLocationProvider.startContinuous(
+            mode = AmapLocationProvider.Mode.POWER_SAVING,
+            intervalMillis = LocationTriggerPreferences.getIntervalMillis(context).coerceAtLeast(5 * 60_000L),
+            onLocation = { handleLocationUpdate(context, it) },
+            onError = { logWarning("高德省电定位失败: $it") }
+        )
+        logInfo("高德省电定位监听已启动")
     }
 
     /**
@@ -154,49 +126,13 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         clearContinuousLocationListener()
         currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.NETWORK
 
-        currentLocationListener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                handleLocationUpdate(context, location)
-            }
-
-            override fun onProviderEnabled(provider: String) {
-                logDebug("网络定位已启用")
-            }
-
-            override fun onProviderDisabled(provider: String) {
-                logWarning("网络定位已禁用")
-            }
-
-            @Deprecated("Deprecated in Android API")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-            }
-        }
-
-        try {
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                // 必须在主线程调用 requestLocationUpdates
-                Handler(Looper.getMainLooper()).post {
-                    try {
-                        locationManager.requestLocationUpdates(
-                            LocationManager.NETWORK_PROVIDER,
-                            intervalMillis,
-                            MIN_DISTANCE_UPDATE_NETWORK,
-                            currentLocationListener!!
-                        )
-                        logInfo("网络定位监听已启动（${intervalMillis / 60_000L}分钟或200米）")
-                    } catch (e: Exception) {
-                        logError("启动网络定位失败", e)
-                    }
-                }
-            } else {
-                logWarning("网络定位不可用，回退到被动监听")
-                switchToPassiveListening(context)
-            }
-        } catch (e: SecurityException) {
-            logError("缺少位置权限", e)
-        } catch (e: Exception) {
-            logError("启动网络定位失败", e)
-        }
+        amapLocationProvider.startContinuous(
+            mode = AmapLocationProvider.Mode.BALANCED,
+            intervalMillis = intervalMillis,
+            onLocation = { handleLocationUpdate(context, it) },
+            onError = { logWarning("高德均衡定位失败: $it") }
+        )
+        logInfo("高德均衡定位监听已启动（${intervalMillis / 60_000L}分钟）")
     }
 
     /**
@@ -212,49 +148,13 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         clearContinuousLocationListener()
         currentStrategy = LocationTriggerSchedulePolicy.ProviderStrategy.GPS
 
-        currentLocationListener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                handleLocationUpdate(context, location)
-            }
-
-            override fun onProviderEnabled(provider: String) {
-                logDebug("GPS 已启用")
-            }
-
-            override fun onProviderDisabled(provider: String) {
-                logWarning("GPS 已禁用")
-            }
-
-            @Deprecated("Deprecated in Android API")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-            }
-        }
-
-        try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                // 必须在主线程调用 requestLocationUpdates
-                Handler(Looper.getMainLooper()).post {
-                    try {
-                        locationManager.requestLocationUpdates(
-                            LocationManager.GPS_PROVIDER,
-                            intervalMillis,
-                            MIN_DISTANCE_UPDATE_GPS,
-                            currentLocationListener!!
-                        )
-                        logInfo("GPS 监听已启动（${intervalMillis / 60_000L}分钟或50米）")
-                    } catch (e: Exception) {
-                        logError("启动 GPS 失败", e)
-                    }
-                }
-            } else {
-                logWarning("GPS 不可用，回退到网络定位")
-                switchToNetworkListening(context, intervalMillis)
-            }
-        } catch (e: SecurityException) {
-            logError("缺少位置权限", e)
-        } catch (e: Exception) {
-            logError("启动 GPS 失败", e)
-        }
+        amapLocationProvider.startContinuous(
+            mode = AmapLocationProvider.Mode.HIGH_ACCURACY,
+            intervalMillis = intervalMillis,
+            onLocation = { handleLocationUpdate(context, it) },
+            onError = { logWarning("高德高精度定位失败: $it") }
+        )
+        logInfo("高德高精度定位监听已启动（${intervalMillis / 60_000L}分钟）")
     }
 
     /**
@@ -324,18 +224,17 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         var minDistance = Double.MAX_VALUE
 
         listeningTriggers.forEach { trigger ->
-            val config = trigger.parameters
-            val fenceLat = config["latitude"] as? Double ?: return@forEach
-            val fenceLon = config["longitude"] as? Double ?: return@forEach
-            val fenceRadius = config["radius"] as? Double ?: return@forEach
+            val resolution = resolveFence(trigger)
+            val valid = resolution as? LocationTriggerFenceResolution.Valid ?: return@forEach
+            val fence = valid.fence
 
             val distance = calculateDistance(
                 location.latitude, location.longitude,
-                fenceLat, fenceLon
+                fence.latitude, fence.longitude
             )
 
             // 计算距离围栏边缘的距离
-            val distanceToEdge = distance - fenceRadius
+            val distanceToEdge = distance - fence.radiusMeters
             if (distanceToEdge < minDistance) {
                 minDistance = distanceToEdge
             }
@@ -405,49 +304,13 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     }
 
     private fun requestCoarseLocationOnce(context: Context) {
-        if (!locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-            logWarning("网络定位不可用，跳过本次粗定位检查")
-            return
-        }
-
         removeCoarseCheckListener()
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                removeCoarseCheckListener()
-                handleLocationUpdate(context, location)
-            }
-
-            override fun onProviderEnabled(provider: String) {
-                logDebug("网络定位已启用")
-            }
-
-            override fun onProviderDisabled(provider: String) {
-                logWarning("网络定位已禁用")
-            }
-
-            @Deprecated("Deprecated in Android API")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
-            }
-        }
-        coarseCheckListener = listener
-
-        Handler(Looper.getMainLooper()).post {
-            try {
-                locationManager.requestLocationUpdates(
-                    LocationManager.NETWORK_PROVIDER,
-                    0L,
-                    0f,
-                    listener
-                )
-                logInfo("已请求一次网络粗定位")
-            } catch (e: SecurityException) {
-                logError("缺少位置权限", e)
-                removeCoarseCheckListener()
-            } catch (e: Exception) {
-                logError("请求网络粗定位失败", e)
-                removeCoarseCheckListener()
-            }
-        }
+        amapLocationProvider.requestOnce(
+            mode = AmapLocationProvider.Mode.BALANCED,
+            onLocation = { handleLocationUpdate(context, it) },
+            onError = { logWarning("高德一次粗定位失败: $it") }
+        )
+        logInfo("已请求一次高德粗定位")
     }
 
     /**
@@ -457,26 +320,26 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
         val eventInput = LocationTriggerModule().getInputs().first { it.id == "event" }
         listeningTriggers.forEach { trigger ->
             val config = trigger.parameters
-            val fenceLat = config["latitude"] as? Double ?: return@forEach
-            val fenceLon = config["longitude"] as? Double ?: return@forEach
-            val fenceRadius = config["radius"] as? Double ?: return@forEach
+            val resolution = resolveFence(trigger)
+            val valid = resolution as? LocationTriggerFenceResolution.Valid ?: return@forEach
+            val fence = valid.fence
             val configEvent = eventInput.normalizeEnumValueOrNull(config["event"] as? String) ?: return@forEach
 
             // 计算当前位置到围栏中心的距离
             val distance = calculateDistance(
                 location.latitude, location.longitude,
-                fenceLat, fenceLon
+                fence.latitude, fence.longitude
             )
 
             // 判断是否在围栏内
-            val isInFence = distance <= fenceRadius
+            val isInFence = distance <= fence.radiusMeters
 
             // 获取上次的状态
-            val fenceId = generateFenceId(trigger.triggerId, fenceLat, fenceLon, fenceRadius)
+            val fenceId = generateFenceId(trigger.triggerId, fence.latitude, fence.longitude, fence.radiusMeters)
             val wasInFence = stateStore.isInFence(fenceId)
             logDebug(
                 "检查围栏 '${trigger.workflowName}': 距中心=${formatMeters(distance)}, " +
-                        "半径=${formatMeters(fenceRadius)}, 当前=${if (isInFence) "围栏内" else "围栏外"}, " +
+                        "半径=${formatMeters(fence.radiusMeters)}, 当前=${if (isInFence) "围栏内" else "围栏外"}, " +
                         "上次=${if (wasInFence) "围栏内" else "围栏外"}"
             )
 
@@ -511,6 +374,23 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
             accuracy = location.accuracy
         )
         executeTrigger(context, trigger, triggerData)
+    }
+
+    private fun resolveFence(trigger: TriggerSpec): LocationTriggerFenceResolution {
+        val resolution = LocationTriggerConfigResolver.resolve(trigger.parameters) { fenceId ->
+            fenceStore.findById(fenceId)
+        }
+        when (resolution) {
+            is LocationTriggerFenceResolution.Valid -> {
+                if (resolution.source == LocationTriggerFenceResolution.Source.SNAPSHOT_FALLBACK) {
+                    logWarning("围栏 '${resolution.missingFenceId}' 不存在，使用触发器快照: ${trigger.workflowName}")
+                }
+            }
+            is LocationTriggerFenceResolution.Invalid -> {
+                logWarning("跳过无效位置围栏 '${trigger.workflowName}': ${resolution.detail}")
+            }
+        }
+        return resolution
     }
 
     /**

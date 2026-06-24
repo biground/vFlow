@@ -6,9 +6,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationManager
-import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -41,12 +38,16 @@ class LocationTriggerUIProvider : ModuleUIProvider {
         val radiusSlider: Slider = view.findViewById(R.id.slider_radius)
         val radiusText: TextView = view.findViewById(R.id.text_radius)
         val locationNameInput: EditText = view.findViewById(R.id.input_location_name)
+        val selectedFenceText: TextView = view.findViewById(R.id.text_selected_fence)
+        val selectFenceButton: Button = view.findViewById(R.id.button_select_location_fence)
         val getCurrentLocationButton: Button = view.findViewById(R.id.button_get_current_location)
         val pickLocationOnMapButton: Button = view.findViewById(R.id.button_pick_location_on_map)
+        var selectedFenceId: String = ""
+        var fenceStore: LocationFenceStore? = null
     }
 
     override fun getHandledInputIds(): Set<String> {
-        return setOf("event", "latitude", "longitude", "radius", "location_name")
+        return setOf("event", "fence_id", "latitude", "longitude", "radius", "location_name")
     }
 
     override fun createPreview(
@@ -71,10 +72,14 @@ class LocationTriggerUIProvider : ModuleUIProvider {
 
         // 恢复已有参数
         val event = currentParameters["event"] as? String ?: LocationTriggerModule.EVENT_ENTER
-        val latitude = currentParameters["latitude"] as? Double ?: 39.9042
-        val longitude = currentParameters["longitude"] as? Double ?: 116.4074
-        val radius = currentParameters["radius"] as? Double ?: 500.0
+        val latitude = LocationTriggerConfigResolver.numberParameter(currentParameters, "latitude") ?: 39.9042
+        val longitude = LocationTriggerConfigResolver.numberParameter(currentParameters, "longitude") ?: 116.4074
+        val radius = LocationTriggerConfigResolver.numberParameter(currentParameters, "radius") ?: 500.0
         val locationName = currentParameters["location_name"] as? String ?: ""
+        val fenceId = currentParameters["fence_id"] as? String ?: ""
+        val fenceStore = LocationFenceStore(context)
+        holder.fenceStore = fenceStore
+        holder.selectedFenceId = fenceId
 
         // 设置事件选择
         if (event == LocationTriggerModule.EVENT_ENTER) {
@@ -93,6 +98,7 @@ class LocationTriggerUIProvider : ModuleUIProvider {
 
         // 设置位置名称
         holder.locationNameInput.setText(locationName)
+        updateSelectedFenceText(context, holder)
 
         // 监听事件变化
         holder.chipGroup.setOnCheckedChangeListener { _, _ ->
@@ -114,6 +120,9 @@ class LocationTriggerUIProvider : ModuleUIProvider {
         }
         holder.locationNameInput.setOnTextChangedListener {
             onParametersChanged()
+        }
+        holder.selectFenceButton.setOnClickListener {
+            showFenceSelectionDialog(context, holder, onParametersChanged)
         }
 
         // 获取当前位置按钮
@@ -147,6 +156,8 @@ class LocationTriggerUIProvider : ModuleUIProvider {
                 if (selectedName.isNotBlank()) {
                     holder.locationNameInput.setText(selectedName)
                 }
+                autoSaveFence(holder)
+                updateSelectedFenceText(context, holder)
                 onParametersChanged()
             }
         }
@@ -166,9 +177,11 @@ class LocationTriggerUIProvider : ModuleUIProvider {
         val longitude = editorHolder.longitudeInput.text.toString().toDoubleOrNull() ?: 116.4074
         val radius = editorHolder.radiusSlider.value.toDouble()
         val locationName = editorHolder.locationNameInput.text.toString()
+        val selectedFenceId = autoSaveFence(editorHolder)
 
         return mapOf(
             "event" to event,
+            "fence_id" to selectedFenceId,
             "latitude" to latitude,
             "longitude" to longitude,
             "radius" to radius,
@@ -177,19 +190,10 @@ class LocationTriggerUIProvider : ModuleUIProvider {
     }
 
     private fun showLocationOptionsDialog(context: Context, holder: EditorViewHolder, onParametersChanged: () -> Unit) {
-        val options = mutableListOf("使用当前位置")
-
-        // 检查是否可以使用GPSProvider
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val hasGPS = locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)
-
-        if (hasGPS) {
-            options.add("使用 GPS 精确定位")
-        }
-
+        val options = arrayOf("使用高德定位", "使用高德高精度定位")
         MaterialAlertDialogBuilder(context)
             .setTitle("获取位置")
-            .setItems(options.toTypedArray()) { _, which ->
+            .setItems(options) { _, which ->
                 when (which) {
                     0 -> getCurrentLocation(context, holder, false, onParametersChanged)
                     1 -> getCurrentLocation(context, holder, true, onParametersChanged)
@@ -210,26 +214,18 @@ class LocationTriggerUIProvider : ModuleUIProvider {
         }
 
         try {
-            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-
-            // 优先使用 GPS，其次使用网络定位
-            val provider = if (useGPS && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                LocationManager.GPS_PROVIDER
-            } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                LocationManager.NETWORK_PROVIDER
-            } else {
-                MaterialAlertDialogBuilder(context)
-                    .setTitle("无法获取位置")
-                    .setMessage("请确保已开启位置服务（GPS 或网络定位）")
-                    .setPositiveButton("确定", null)
-                    .show()
-                return
-            }
-
-            val location = locationManager.getLastKnownLocation(provider)
-            if (location != null) {
+            val provider = AmapLocationProvider(context)
+            provider.requestOnce(
+                mode = if (useGPS) {
+                    AmapLocationProvider.Mode.HIGH_ACCURACY
+                } else {
+                    AmapLocationProvider.Mode.BALANCED
+                },
+                onLocation = { location ->
                 holder.latitudeInput.setText(String.format("%.6f", location.latitude))
                 holder.longitudeInput.setText(String.format("%.6f", location.longitude))
+                autoSaveFence(holder)
+                updateSelectedFenceText(context, holder)
                 onParametersChanged()
 
                 MaterialAlertDialogBuilder(context)
@@ -237,13 +233,15 @@ class LocationTriggerUIProvider : ModuleUIProvider {
                     .setMessage("已获取当前位置：\n纬度: ${String.format("%.6f", location.latitude)}\n经度: ${String.format("%.6f", location.longitude)}")
                     .setPositiveButton("确定", null)
                     .show()
-            } else {
-                MaterialAlertDialogBuilder(context)
-                    .setTitle("无法获取位置")
-                    .setMessage("请稍后重试，或确保已开启定位服务")
-                    .setPositiveButton("确定", null)
-                    .show()
-            }
+                },
+                onError = { error ->
+                    MaterialAlertDialogBuilder(context)
+                        .setTitle("无法获取位置")
+                        .setMessage(error)
+                        .setPositiveButton("确定", null)
+                        .show()
+                }
+            )
         } catch (e: SecurityException) {
             MaterialAlertDialogBuilder(context)
                 .setTitle("权限错误")
@@ -257,6 +255,61 @@ class LocationTriggerUIProvider : ModuleUIProvider {
                 .setPositiveButton("确定", null)
                 .show()
         }
+    }
+
+    private fun showFenceSelectionDialog(
+        context: Context,
+        holder: EditorViewHolder,
+        onParametersChanged: () -> Unit
+    ) {
+        val fences = holder.fenceStore?.getAll().orEmpty()
+        if (fences.isEmpty()) {
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.settings_location_fences)
+                .setMessage(R.string.settings_location_fences_empty)
+                .setPositiveButton(R.string.common_ok, null)
+                .show()
+            return
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.settings_location_fences)
+            .setItems(fences.map { it.name }.toTypedArray()) { _, which ->
+                val fence = fences[which]
+                holder.selectedFenceId = fence.id
+                holder.latitudeInput.setText(String.format("%.6f", fence.latitude))
+                holder.longitudeInput.setText(String.format("%.6f", fence.longitude))
+                holder.radiusSlider.value = fence.radiusMeters.toFloat()
+                holder.radiusText.text = "${fence.radiusMeters.toInt()} 米"
+                holder.locationNameInput.setText(fence.name)
+                updateSelectedFenceText(context, holder)
+                onParametersChanged()
+            }
+            .show()
+    }
+
+    private fun updateSelectedFenceText(context: Context, holder: EditorViewHolder) {
+        val selectedFence = holder.selectedFenceId.takeIf { it.isNotBlank() }
+            ?.let { holder.fenceStore?.findById(it) }
+        holder.selectedFenceText.text = selectedFence?.name
+            ?: context.getString(R.string.location_trigger_fence_auto_save_hint)
+    }
+
+    private fun autoSaveFence(holder: EditorViewHolder): String {
+        val latitude = holder.latitudeInput.text.toString().toDoubleOrNull() ?: 39.9042
+        val longitude = holder.longitudeInput.text.toString().toDoubleOrNull() ?: 116.4074
+        val radius = holder.radiusSlider.value.toDouble()
+        val name = holder.locationNameInput.text.toString().ifBlank { "位置围栏" }
+        val saved = holder.fenceStore?.upsert(
+            ResolvedLocationFence(
+                id = holder.selectedFenceId.takeIf { it.isNotBlank() },
+                name = name,
+                latitude = latitude,
+                longitude = longitude,
+                radiusMeters = radius
+            )
+        )
+        holder.selectedFenceId = saved?.id.orEmpty()
+        return holder.selectedFenceId
     }
 }
 
