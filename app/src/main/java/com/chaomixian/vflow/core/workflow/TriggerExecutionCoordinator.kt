@@ -8,6 +8,7 @@ import com.chaomixian.vflow.core.logging.LogEntry
 import com.chaomixian.vflow.core.logging.LogManager
 import com.chaomixian.vflow.core.logging.LogMessageKey
 import com.chaomixian.vflow.core.logging.LogStatus
+import com.chaomixian.vflow.core.logging.WorkflowDiagnosticLogFormatter
 import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
@@ -34,10 +35,19 @@ object TriggerExecutionCoordinator {
         triggerData: Parcelable? = null
     ): Boolean {
         val appContext = context.applicationContext
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "trigger-execute-request " + describeTrigger(trigger) +
+                " triggerData=${WorkflowDiagnosticLogFormatter.formatValue(triggerData)}"
+        )
         val remainingPermissions = recoverMissingPermissions(appContext, trigger.workflow)
 
         if (remainingPermissions.isNotEmpty()) {
             val permissionNames = remainingPermissions.joinToString { it.getLocalizedName(appContext) }
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "trigger-blocked-missing-permissions ${describeTrigger(trigger)} permissions=$permissionNames"
+            )
             DebugLogger.w(
                 TAG,
                 "触发器已命中，但工作流 '${trigger.workflowName}' 仍缺少权限: $permissionNames"
@@ -54,13 +64,27 @@ object TriggerExecutionCoordinator {
             )
             return false
         }
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "trigger-permissions-passed " + describeTrigger(trigger)
+        )
 
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "trigger-filter-evaluate-start " + describeTrigger(trigger)
+        )
         val triggerFilterResult = TriggerConstraintEvaluator.evaluate(
             context = ConstraintEvaluationContext.from(appContext),
             trigger = trigger.step
         )
         if (!triggerFilterResult.allowed) {
             val reason = triggerFilterResult.reason ?: "过滤条件不满足"
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "trigger-filter-blocked ${describeTrigger(trigger)} reason=${
+                    WorkflowDiagnosticLogFormatter.formatValue(reason)
+                }"
+            )
             DebugLogger.i(
                 TAG,
                 "触发器已命中，但工作流 '${trigger.workflowName}' 的触发器过滤条件不满足: $reason"
@@ -76,13 +100,28 @@ object TriggerExecutionCoordinator {
             )
             return false
         }
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "trigger-filter-passed " + describeTrigger(trigger)
+        )
 
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "workflow-constraints-evaluate-start ${describeTrigger(trigger)} " +
+                "constraintCount=${trigger.workflow.triggerConstraints.size}"
+        )
         val workflowConstraintResult = TriggerConstraintEvaluator.evaluateConstraints(
             context = ConstraintEvaluationContext.from(appContext),
             constraints = trigger.workflow.triggerConstraints
         )
         if (!workflowConstraintResult.allowed) {
             val reason = workflowConstraintResult.reason ?: "触发约束不满足"
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "workflow-constraints-blocked ${describeTrigger(trigger)} reason=${
+                    WorkflowDiagnosticLogFormatter.formatValue(reason)
+                }"
+            )
             DebugLogger.i(
                 TAG,
                 "触发器已命中，但工作流 '${trigger.workflowName}' 的触发约束不满足: $reason"
@@ -98,7 +137,15 @@ object TriggerExecutionCoordinator {
             )
             return false
         }
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "workflow-constraints-passed " + describeTrigger(trigger)
+        )
 
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "workflow-execution-dispatch " + describeTrigger(trigger)
+        )
         WorkflowExecutor.execute(
             workflow = trigger.workflow,
             context = appContext,
@@ -224,6 +271,17 @@ object TriggerExecutionCoordinator {
                 timestamp = System.currentTimeMillis(),
                 status = status,
                 message = message
+            )
+        )
+    }
+
+    private fun describeTrigger(trigger: TriggerSpec): String {
+        return WorkflowDiagnosticLogFormatter.formatKeyValues(
+            mapOf(
+                "workflowId" to trigger.workflowId,
+                "workflow" to trigger.workflowName,
+                "triggerId" to trigger.stepId,
+                "triggerType" to trigger.type
             )
         )
     }

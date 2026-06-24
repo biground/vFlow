@@ -136,10 +136,21 @@ object WorkflowExecutor {
         startStepIndex: Int = 0,
         endStepIndexExclusive: Int? = null
     ): String {
+        GlobalDebugLogger.workflowDiagnostic(
+            "WorkflowExecutor",
+            "execute-request workflowId=${workflow.id} workflow=${workflow.name} " +
+                "triggerStepId=$triggerStepId reentry=${workflow.reentryBehavior} " +
+                "running=${isRunning(workflow.id)} startStepIndex=$startStepIndex " +
+                "endStepIndexExclusive=$endStepIndexExclusive"
+        )
         when (workflow.reentryBehavior) {
             WorkflowReentryBehavior.BLOCK_NEW -> {
                 if (isRunning(workflow.id)) {
                     GlobalDebugLogger.w("WorkflowExecutor", "工作流 '${workflow.name}' 已在运行，忽略新的执行请求。")
+                    GlobalDebugLogger.workflowDiagnostic(
+                        "WorkflowExecutor",
+                        "execute-blocked-reentry workflowId=${workflow.id} workflow=${workflow.name}"
+                    )
                     addReentryLog(workflow, LogMessageKey.REENTRY_BLOCKED_NEW_EXECUTION)
                     return ""
                 }
@@ -173,6 +184,11 @@ object WorkflowExecutor {
         }
 
         val executionInstanceId = "${workflow.id}_${UUID.randomUUID()}"
+        GlobalDebugLogger.workflowDiagnostic(
+            "WorkflowExecutor",
+            "execute-instance-created workflowId=${workflow.id} workflow=${workflow.name} " +
+                "executionInstanceId=$executionInstanceId"
+        )
         val job = executorScope.launch {
             // 将 workflow.id 注入到当前协程及其子协程的上下文中
             // 这样，在此作用域内调用的所有本地 DebugLogger 方法都能通过 ThreadLocal 获取到 ID
@@ -187,6 +203,11 @@ object WorkflowExecutor {
                     )
                 )
                 DebugLogger.d("WorkflowExecutor", "开始执行主工作流: ${workflow.name} (ID: ${workflow.id})")
+                GlobalDebugLogger.workflowDiagnostic(
+                    "WorkflowExecutor",
+                    "execute-start workflowId=${workflow.id} workflow=${workflow.name} " +
+                        "executionInstanceId=$executionInstanceId triggerStepId=$triggerStepId"
+                )
                 ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Running(0, "正在开始..."))
                 WorkflowExecutionWakeLockManager.acquireIfEnabled(context.applicationContext, executionInstanceId)
 
@@ -235,6 +256,11 @@ object WorkflowExecutor {
                             }
                         } catch (e: TimeoutCancellationException) {
                             DebugLogger.e("WorkflowExecutor", "工作流执行超时（最大 ${maxExecutionTime} 秒）")
+                            GlobalDebugLogger.workflowDiagnostic(
+                                "WorkflowExecutor",
+                                "execute-timeout workflowId=${workflow.id} workflow=${workflow.name} " +
+                                    "executionInstanceId=$executionInstanceId timeoutSeconds=$maxExecutionTime"
+                            )
                             ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Cancelled("执行超时（${maxExecutionTime}秒）"))
                             isTimeout = true
 
@@ -264,15 +290,30 @@ object WorkflowExecutor {
 
                     if (!isTimeout) {
                         ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Completed("执行完毕"))
+                        GlobalDebugLogger.workflowDiagnostic(
+                            "WorkflowExecutor",
+                            "execute-completed-before-cleanup workflowId=${workflow.id} workflow=${workflow.name} " +
+                                "executionInstanceId=$executionInstanceId"
+                        )
                     }
 
                 } catch (e: CancellationException) {
                     if (!isTimeout) {
                         DebugLogger.d("WorkflowExecutor", "主工作流 '${workflow.name}' 已被取消。")
+                        GlobalDebugLogger.workflowDiagnostic(
+                            "WorkflowExecutor",
+                            "execute-cancelled workflowId=${workflow.id} workflow=${workflow.name} " +
+                                "executionInstanceId=$executionInstanceId"
+                        )
                         ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Cancelled("已停止"))
                     }
                 } catch (e: Exception) {
                     DebugLogger.e("WorkflowExecutor", "主工作流 '${workflow.name}' 执行时发生未捕获的异常。", e)
+                    GlobalDebugLogger.workflowDiagnostic(
+                        "WorkflowExecutor",
+                        "execute-exception workflowId=${workflow.id} workflow=${workflow.name} " +
+                            "executionInstanceId=$executionInstanceId error=${e.javaClass.simpleName}:${e.message}"
+                    )
                     ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Cancelled("执行异常"))
                 } finally {
                     // 捕获当前协程的取消状态，因为进入 withContext(NonCancellable) 后 isActive 将总是 true
@@ -335,6 +376,12 @@ object WorkflowExecutor {
                                 )
                             }
                             DebugLogger.d("WorkflowExecutor", "主工作流 '${workflow.name}' 执行完毕。")
+                            GlobalDebugLogger.workflowDiagnostic(
+                                "WorkflowExecutor",
+                                "execute-finished workflowId=${workflow.id} workflow=${workflow.name} " +
+                                    "executionInstanceId=$executionInstanceId timeout=$isTimeout " +
+                                    "cancelled=$wasCancelled stopped=$wasStopped failureHandled=$wasFailureHandled"
+                            )
                         }
                         // 延迟后取消通知，给用户时间查看最终状态
                         delay(3000)

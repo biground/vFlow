@@ -354,6 +354,16 @@ fun SettingsRoute(
                     }
                 )
             },
+            onSetWorkflowDiagnosticLoggingEnabled = { enabled ->
+                settingsViewModel.setWorkflowDiagnosticLoggingEnabled(context, enabled)
+                context.toast(
+                    if (enabled) {
+                        R.string.settings_toast_workflow_diagnostic_logging_enabled
+                    } else {
+                        R.string.settings_toast_workflow_diagnostic_logging_disabled
+                    }
+                )
+            },
             onSetTelemetryEnabled = { enabled ->
                 settingsViewModel.setTelemetryEnabled(context, enabled)
                 context.toast(

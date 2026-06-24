@@ -168,6 +168,9 @@
     <string name="settings_section_debugging">调试</string>
     <string name="settings_switch_enable_logging">记录调试日志</string>
     <string name="settings_switch_enable_logging_desc">开启后，应用的所有日志将被记录在内存中，直到应用被强制终止。这会略微增加内存占用。</string>
+    <string name="settings_switch_workflow_diagnostic_logging">工作流诊断日志</string>
+    <string name="settings_switch_workflow_diagnostic_logging_summary">记录触发、约束、执行和生命周期细节</string>
+    <string name="settings_switch_workflow_diagnostic_logging_desc">开启后，仅记录工作流相关的高密度诊断日志，包括触发器事件、过滤条件、权限恢复、约束评估、执行开始与结束、后台服务生命周期。用于排查自动触发问题，平时建议关闭。</string>
     <string name="settings_switch_enable_telemetry">启用遥测</string>
     <string name="settings_switch_enable_telemetry_summary">帮助开发者排查崩溃和性能问题</string>
     <string name="settings_switch_enable_telemetry_desc">启用后将收集匿名设备信息、崩溃报告和性能指标，用于故障排查。数据由友盟 SDK 处理。</string>
@@ -463,6 +466,8 @@
     <string name="settings_toast_operation_failed">操作失败，请检查Shell权限</string>
     <string name="settings_toast_logging_enabled">调试日志已开启</string>
     <string name="settings_toast_logging_disabled">调试日志已关闭并清空</string>
+    <string name="settings_toast_workflow_diagnostic_logging_enabled">工作流诊断日志已开启</string>
+    <string name="settings_toast_workflow_diagnostic_logging_disabled">工作流诊断日志已关闭</string>
     <string name="settings_toast_logs_cleared">日志已清空</string>
     <string name="settings_toast_shizuku_not_active">请先激活 Shizuku</string>
     <string name="settings_toast_diagnostic_running">正在运行诊断...</string>

@@ -12,7 +12,10 @@ object DebugLogger {
 
     private val logBuffer = mutableListOf<String>()
     private val crashBuffer = mutableListOf<String>()
+    @Volatile
     private var isLoggingEnabled = false
+    @Volatile
+    private var isWorkflowDiagnosticLoggingEnabled = false
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
     private var appContext: Context? = null
 
@@ -20,18 +23,22 @@ object DebugLogger {
     private const val SHELL_LOG_FILENAME = "vflow_shell.log"
     private const val MARKER_FILENAME = "vflow_logging_enabled.marker"
     private const val MAX_CRASH_BUFFER = 200
+    const val KEY_DEBUG_LOGGING_ENABLED = "debugLoggingEnabled"
+    const val KEY_WORKFLOW_DIAGNOSTIC_LOGGING_ENABLED = "workflowDiagnosticLoggingEnabled"
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
         val prefs = context.getSharedPreferences("vFlowPrefs", Context.MODE_PRIVATE)
-        isLoggingEnabled = prefs.getBoolean("debugLoggingEnabled", false)
+        isLoggingEnabled = prefs.getBoolean(KEY_DEBUG_LOGGING_ENABLED, false)
+        isWorkflowDiagnosticLoggingEnabled =
+            prefs.getBoolean(KEY_WORKFLOW_DIAGNOSTIC_LOGGING_ENABLED, false)
         syncMarkerFile(isLoggingEnabled)
     }
 
     fun setLoggingEnabled(enabled: Boolean, context: Context) {
         isLoggingEnabled = enabled
         val prefs = context.getSharedPreferences("vFlowPrefs", Context.MODE_PRIVATE)
-        prefs.edit().putBoolean("debugLoggingEnabled", enabled).apply()
+        prefs.edit().putBoolean(KEY_DEBUG_LOGGING_ENABLED, enabled).apply()
 
         syncMarkerFile(enabled)
 
@@ -59,6 +66,14 @@ object DebugLogger {
     }
 
     fun isLoggingEnabled(): Boolean = isLoggingEnabled
+
+    fun setWorkflowDiagnosticLoggingEnabled(enabled: Boolean, context: Context) {
+        isWorkflowDiagnosticLoggingEnabled = enabled
+        val prefs = context.getSharedPreferences("vFlowPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_WORKFLOW_DIAGNOSTIC_LOGGING_ENABLED, enabled).apply()
+    }
+
+    fun isWorkflowDiagnosticLoggingEnabled(): Boolean = isWorkflowDiagnosticLoggingEnabled
 
     fun getLogs(): String {
         val deviceInfo = "App Version: ${getAppVersion()}\n" +
@@ -149,7 +164,18 @@ object DebugLogger {
         recordLog("E", tag, "$message\n${throwable?.stackTraceToString() ?: ""}")
     }
 
-    private fun recordLog(level: String, tag: String, message: String) {
+    fun workflowDiagnostic(tag: String, message: String) {
+        if (!isWorkflowDiagnosticLoggingEnabled) return
+        logToSystem { android.util.Log.d(tag, message) }
+        recordLog("D", tag, "[workflow-diagnostic] $message", forceBuffer = true)
+    }
+
+    private fun recordLog(
+        level: String,
+        tag: String,
+        message: String,
+        forceBuffer: Boolean = false
+    ) {
         val entry = buildLogEntry(level, tag, message)
         synchronized(crashBuffer) {
             crashBuffer.add(entry)
@@ -157,7 +183,7 @@ object DebugLogger {
                 crashBuffer.removeAt(0)
             }
         }
-        if (isLoggingEnabled) {
+        if (isLoggingEnabled || forceBuffer) {
             synchronized(logBuffer) {
                 logBuffer.add(entry)
                 if (logBuffer.size > 5000) {
