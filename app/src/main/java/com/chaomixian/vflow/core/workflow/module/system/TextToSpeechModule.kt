@@ -12,6 +12,7 @@ import android.speech.tts.UtteranceProgressListener
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.execution.VariableResolver
+import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.module.*
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.VBoolean
@@ -282,9 +283,11 @@ class TextToSpeechModule : BaseModule() {
 
         val initResult = initializeTextToSpeech()
         if (initResult !is TextToSpeechInitResult.Ready) {
+            val failedResult = initResult as TextToSpeechInitResult.Failed
+            val openedSettings = openTextToSpeechSettings()
             return ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_device_text_to_speech_init_failed),
-                TextToSpeechSupport.describeInitFailure((initResult as TextToSpeechInitResult.Failed).status)
+                TextToSpeechSupport.describeInitFailure(failedResult.status, openedSettings)
             )
         }
 
@@ -528,6 +531,19 @@ class TextToSpeechModule : BaseModule() {
             .mapNotNull { it.serviceInfo?.packageName }
             .distinct()
     }
+
+    private fun openTextToSpeechSettings(): Boolean {
+        for (intent in TextToSpeechSupport.createSettingsRecoveryIntents()) {
+            try {
+                appContext.startActivity(intent)
+                DebugLogger.i("TextToSpeechModule", "已打开TTS恢复设置页: ${intent.action}")
+                return true
+            } catch (e: Exception) {
+                DebugLogger.w("TextToSpeechModule", "打开TTS恢复设置页失败: ${intent.action}", e)
+            }
+        }
+        return false
+    }
 }
 
 private sealed class TextToSpeechInitResult {
@@ -541,6 +557,8 @@ private sealed class TextToSpeechSpeakResult {
 }
 
 internal object TextToSpeechSupport {
+    private const val ACTION_TTS_SETTINGS = "com.android.settings.TTS_SETTINGS"
+
     fun selectEnginePackage(defaultEngine: String?, availableEngines: List<String>): String? {
         return orderEngineCandidates(defaultEngine, availableEngines).firstOrNull()
     }
@@ -559,10 +577,29 @@ internal object TextToSpeechSupport {
         }
     }
 
-    fun describeInitFailure(status: Int?): String {
-        return when (status) {
+    fun createSettingsRecoveryIntents(): List<Intent> {
+        return settingsRecoveryActions().map { action ->
+            Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun settingsRecoveryActions(): List<String> {
+        return listOf(
+            ACTION_TTS_SETTINGS,
+            Settings.ACTION_VOICE_INPUT_SETTINGS,
+            Settings.ACTION_SETTINGS
+        )
+    }
+
+    fun describeInitFailure(status: Int?, settingsOpened: Boolean = false): String {
+        val reason = when (status) {
             null -> "TTS初始化超时"
             else -> "TTS引擎初始化失败，状态码: $status"
+        }
+        return if (settingsOpened) {
+            "$reason。已打开系统文字转语音设置，请选择可用引擎并测试后重试。"
+        } else {
+            "$reason。请手动打开系统文字转语音设置，选择可用引擎并测试后重试。"
         }
     }
 
