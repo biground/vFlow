@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.service.notification.Condition
+import android.service.notification.ZenPolicy
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.module.ActionMetadata
@@ -29,16 +30,31 @@ import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 
 class DoNotDisturbModule : BaseModule() {
 
+    internal data class ZenPolicyPlan(
+        val allowMedia: Boolean,
+        val allowAlarms: Boolean,
+        val allowSystem: Boolean,
+        val hideVisualEffects: Boolean
+    )
+
     companion object {
         const val ACTION_TOGGLE = "toggle"
         const val ACTION_ON = "on"
         const val ACTION_OFF = "off"
+        const val SCOPE_NOTIFICATIONS_AND_RINGER = "notifications_and_ringer"
+        const val SCOPE_FULL_SILENCE = "full_silence"
 
         private val ACTION_LEGACY_MAP = mapOf(
             "切换" to ACTION_TOGGLE,
             "开启" to ACTION_ON,
             "打开" to ACTION_ON,
             "关闭" to ACTION_OFF
+        )
+
+        private val SCOPE_LEGACY_MAP = mapOf(
+            "仅通知和铃声" to SCOPE_NOTIFICATIONS_AND_RINGER,
+            "通知和铃声" to SCOPE_NOTIFICATIONS_AND_RINGER,
+            "完全静音" to SCOPE_FULL_SILENCE
         )
 
         private const val PREFS_NAME = "vflow_do_not_disturb"
@@ -64,7 +80,8 @@ class DoNotDisturbModule : BaseModule() {
         directToolDescription = "Turn vFlow's Android Do Not Disturb automatic rule on, off, or toggle it.",
         workflowStepDescription = "Change vFlow's Android Do Not Disturb automatic rule.",
         inputHints = mapOf(
-            "action" to "Use canonical values: toggle, on, or off."
+            "action" to "Use canonical values: toggle, on, or off.",
+            "scope" to "Use notifications_and_ringer to silence notifications and ringer while preserving media, or full_silence to block all interruptions."
         ),
         requiredInputIds = setOf("action")
     )
@@ -85,6 +102,20 @@ class DoNotDisturbModule : BaseModule() {
                 R.string.option_vflow_system_do_not_disturb_off
             ),
             legacyValueMap = ACTION_LEGACY_MAP,
+            inputStyle = InputStyle.CHIP_GROUP
+        ),
+        InputDefinition(
+            id = "scope",
+            name = "勿扰范围",
+            nameStringRes = R.string.param_vflow_system_do_not_disturb_scope_name,
+            staticType = ParameterType.ENUM,
+            defaultValue = SCOPE_NOTIFICATIONS_AND_RINGER,
+            options = listOf(SCOPE_NOTIFICATIONS_AND_RINGER, SCOPE_FULL_SILENCE),
+            optionsStringRes = listOf(
+                R.string.option_vflow_system_do_not_disturb_scope_notifications_and_ringer,
+                R.string.option_vflow_system_do_not_disturb_scope_full_silence
+            ),
+            legacyValueMap = SCOPE_LEGACY_MAP,
             inputStyle = InputStyle.CHIP_GROUP
         )
     )
@@ -110,9 +141,11 @@ class DoNotDisturbModule : BaseModule() {
             step.parameters["action"] as? String,
             ACTION_TOGGLE
         ) ?: ACTION_TOGGLE
+        val scope = resolveScope(step.parameters["scope"] as? String)
         val displayText = getActionDisplayName(context, action)
         val actionPill = PillUtil.Pill(displayText, "action", isModuleOption = true)
-        return PillUtil.buildSpannable(context, "${metadata.getLocalizedName(context)}: ", actionPill)
+        val scopePill = PillUtil.Pill(getScopeDisplayName(context, scope), "scope", isModuleOption = true)
+        return PillUtil.buildSpannable(context, "${metadata.getLocalizedName(context)}: ", actionPill, ", ", scopePill)
     }
 
     override suspend fun execute(
@@ -124,6 +157,7 @@ class DoNotDisturbModule : BaseModule() {
             context.getVariable("action").asString(),
             ACTION_TOGGLE
         ) ?: ACTION_TOGGLE
+        val scope = resolveScope(context.getVariable("scope").asString())
 
         val notificationManager = context.applicationContext
             .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -140,7 +174,7 @@ class DoNotDisturbModule : BaseModule() {
 
         return try {
             val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                val ruleId = ensureRule(context.applicationContext, notificationManager)
+                val ruleId = ensureRule(context.applicationContext, notificationManager, scope)
                     ?: return ExecutionResult.Failure(
                         appContext.getString(R.string.error_vflow_system_do_not_disturb_set_failed),
                         appContext.getString(R.string.error_vflow_system_do_not_disturb_rule_create_failed)
@@ -165,11 +199,15 @@ class DoNotDisturbModule : BaseModule() {
             } else {
                 val targetFilter = resolveLegacyTargetFilter(
                     notificationManager.currentInterruptionFilter,
-                    action
+                    action,
+                    scope
                 ) ?: return ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_system_do_not_disturb_invalid_action),
                     appContext.getString(R.string.error_vflow_system_do_not_disturb_invalid_action_detail, action)
                 )
+                if (targetFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+                    resolveLegacyNotificationPolicy(scope)?.let(notificationManager::setNotificationPolicy)
+                }
                 notificationManager.setInterruptionFilter(targetFilter)
                 targetFilter != NotificationManager.INTERRUPTION_FILTER_ALL
             }
@@ -193,6 +231,14 @@ class DoNotDisturbModule : BaseModule() {
         }
     }
 
+    internal fun resolveScope(rawScope: String?): String {
+        return getInputs().normalizeEnumValue(
+            "scope",
+            rawScope,
+            SCOPE_NOTIFICATIONS_AND_RINGER
+        ) ?: SCOPE_NOTIFICATIONS_AND_RINGER
+    }
+
     internal fun resolveTargetState(currentState: Int, action: String): Int? {
         return when (action) {
             ACTION_ON -> Condition.STATE_TRUE
@@ -206,12 +252,16 @@ class DoNotDisturbModule : BaseModule() {
         }
     }
 
-    internal fun resolveLegacyTargetFilter(currentFilter: Int, action: String): Int? {
+    internal fun resolveLegacyTargetFilter(
+        currentFilter: Int,
+        action: String,
+        scope: String = SCOPE_NOTIFICATIONS_AND_RINGER
+    ): Int? {
         return when (action) {
-            ACTION_ON -> NotificationManager.INTERRUPTION_FILTER_NONE
+            ACTION_ON -> interruptionFilterForScope(scope)
             ACTION_OFF -> NotificationManager.INTERRUPTION_FILTER_ALL
             ACTION_TOGGLE -> if (currentFilter == NotificationManager.INTERRUPTION_FILTER_ALL) {
-                NotificationManager.INTERRUPTION_FILTER_NONE
+                interruptionFilterForScope(scope)
             } else {
                 NotificationManager.INTERRUPTION_FILTER_ALL
             }
@@ -219,14 +269,16 @@ class DoNotDisturbModule : BaseModule() {
         }
     }
 
-    private fun ensureRule(context: Context, notificationManager: NotificationManager): String? {
+    private fun ensureRule(context: Context, notificationManager: NotificationManager, scope: String): String? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val existingRuleId = prefs.getString(PREF_RULE_ID, null)
-        if (existingRuleId != null && notificationManager.getAutomaticZenRule(existingRuleId) != null) {
+        val existingRule = existingRuleId?.let(notificationManager::getAutomaticZenRule)
+        if (existingRuleId != null && existingRule != null) {
+            syncRule(context, notificationManager, existingRuleId, existingRule, scope)
             return existingRuleId
         }
 
-        val rule = createAutomaticZenRule(context)
+        val rule = createAutomaticZenRule(context, scope)
         val ruleId = notificationManager.addAutomaticZenRule(rule)
         if (ruleId != null) {
             prefs.edit().putString(PREF_RULE_ID, ruleId).apply()
@@ -234,23 +286,112 @@ class DoNotDisturbModule : BaseModule() {
         return ruleId
     }
 
-    internal fun createAutomaticZenRule(context: Context): AutomaticZenRule {
+    internal fun createAutomaticZenRule(
+        context: Context,
+        scope: String = SCOPE_NOTIFICATIONS_AND_RINGER
+    ): AutomaticZenRule {
         return createAutomaticZenRule(
             context.getString(R.string.module_vflow_system_do_not_disturb_name),
-            context.packageName
+            context.packageName,
+            scope
         )
     }
 
-    internal fun createAutomaticZenRule(ruleName: String, packageName: String): AutomaticZenRule {
+    internal fun createAutomaticZenRule(
+        ruleName: String,
+        packageName: String,
+        scope: String = SCOPE_NOTIFICATIONS_AND_RINGER
+    ): AutomaticZenRule {
         return AutomaticZenRule(
             ruleName,
             null,
             createRuleConfigurationActivity(packageName),
             conditionId(packageName),
-            null,
-            NotificationManager.INTERRUPTION_FILTER_NONE,
+            createZenPolicy(scope),
+            interruptionFilterForScope(scope),
             true
         )
+    }
+
+    private fun syncRule(
+        context: Context,
+        notificationManager: NotificationManager,
+        ruleId: String,
+        rule: AutomaticZenRule,
+        scope: String
+    ) {
+        rule.setConditionId(conditionId(context))
+        rule.setConfigurationActivity(createRuleConfigurationActivity(context.packageName))
+        rule.setInterruptionFilter(interruptionFilterForScope(scope))
+        rule.setZenPolicy(createZenPolicy(scope))
+        rule.setEnabled(true)
+        notificationManager.updateAutomaticZenRule(ruleId, rule)
+    }
+
+    internal fun createZenPolicy(scope: String): ZenPolicy {
+        val plan = resolveZenPolicyPlan(scope)
+        val builder = ZenPolicy.Builder().disallowAllSounds()
+        if (plan.allowMedia) {
+            builder.allowMedia(true)
+        }
+        if (plan.allowAlarms) {
+            builder.allowAlarms(true)
+        }
+        if (plan.allowSystem) {
+            builder.allowSystem(true)
+        }
+        if (plan.hideVisualEffects) {
+            builder.hideAllVisualEffects()
+        }
+        return builder.build()
+    }
+
+    internal fun resolveZenPolicyPlan(scope: String): ZenPolicyPlan {
+        return if (scope == SCOPE_FULL_SILENCE) {
+            ZenPolicyPlan(
+                allowMedia = false,
+                allowAlarms = false,
+                allowSystem = false,
+                hideVisualEffects = true
+            )
+        } else {
+            ZenPolicyPlan(
+                allowMedia = true,
+                allowAlarms = true,
+                allowSystem = true,
+                hideVisualEffects = true
+            )
+        }
+    }
+
+    internal fun resolveLegacyNotificationPolicy(scope: String): NotificationManager.Policy? {
+        if (scope == SCOPE_FULL_SILENCE) return null
+        val priorityCategories =
+            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or
+                NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA or
+                NotificationManager.Policy.PRIORITY_CATEGORY_SYSTEM
+        val suppressedVisualEffects =
+            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_LIGHTS or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_STATUS_BAR or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_BADGE or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_AMBIENT or
+                NotificationManager.Policy.SUPPRESSED_EFFECT_NOTIFICATION_LIST
+        return NotificationManager.Policy(
+            priorityCategories,
+            NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+            NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+            suppressedVisualEffects
+        )
+    }
+
+    internal fun interruptionFilterForScope(scope: String): Int {
+        return if (scope == SCOPE_FULL_SILENCE) {
+            NotificationManager.INTERRUPTION_FILTER_NONE
+        } else {
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        }
     }
 
     internal fun createRuleConfigurationActivity(packageName: String): ComponentName {
@@ -296,6 +437,13 @@ class DoNotDisturbModule : BaseModule() {
             ACTION_ON -> context.getString(R.string.option_vflow_system_do_not_disturb_on)
             ACTION_OFF -> context.getString(R.string.option_vflow_system_do_not_disturb_off)
             else -> context.getString(R.string.option_vflow_system_do_not_disturb_toggle)
+        }
+    }
+
+    private fun getScopeDisplayName(context: Context, scope: String): String {
+        return when (scope) {
+            SCOPE_FULL_SILENCE -> context.getString(R.string.option_vflow_system_do_not_disturb_scope_full_silence)
+            else -> context.getString(R.string.option_vflow_system_do_not_disturb_scope_notifications_and_ringer)
         }
     }
 }
