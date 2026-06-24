@@ -71,6 +71,9 @@ class LocationFenceStoreTest {
         assertEquals(1, result.fences.size)
         assertEquals("office", result.selectedFenceId)
         assertEquals("新公司", result.fences.first().name)
+        assertEquals(31.2304, result.fences.first().latitude, 0.000001)
+        assertEquals(121.4737, result.fences.first().longitude, 0.000001)
+        assertEquals(500.0, result.fences.first().radiusMeters, 0.000001)
         assertEquals(100L, result.fences.first().createdAt)
         assertEquals(300L, result.fences.first().updatedAt)
     }

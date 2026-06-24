@@ -1,9 +1,12 @@
 package com.chaomixian.vflow.ui.settings
 
+import android.app.Activity
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,25 +16,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Dataset
 import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BedtimeOff
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dataset
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
@@ -83,6 +92,7 @@ import com.chaomixian.vflow.ui.common.SearchBarCard
 import com.chaomixian.vflow.ui.common.SearchEmptyStateCard
 import com.chaomixian.vflow.ui.common.matchesSearch
 import com.chaomixian.vflow.ui.common.normalizeSearchQuery
+import com.chaomixian.vflow.ui.workflow_editor.AmapLocationPickerActivity
 import com.chaomixian.vflow.ui.viewmodel.SettingsUiState
 import kotlin.math.roundToInt
 
@@ -151,12 +161,50 @@ fun SettingsScreen(
     var showAmapApiKeyDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationFencesDialog by rememberSaveable { mutableStateOf(false) }
     var editingFence by remember { mutableStateOf<LocationFence?>(null) }
+    var pendingMapFence by remember { mutableStateOf<LocationFence?>(null) }
     val normalizedQuery = remember(searchQuery) { normalizeSearchQuery(searchQuery) }
     val context = LocalContext.current
     val locationFenceStore = remember(context) { LocationFenceStore(context) }
     var locationFences by remember(context) { mutableStateOf(locationFenceStore.getAll()) }
     val refreshLocationFences = {
         locationFences = locationFenceStore.getAll()
+    }
+    val mapPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) {
+            pendingMapFence = null
+            return@rememberLauncherForActivityResult
+        }
+        val baseFence = pendingMapFence ?: return@rememberLauncherForActivityResult
+        val data = result.data ?: return@rememberLauncherForActivityResult
+        val pickedLatitude = data.getDoubleExtra(
+            AmapLocationPickerActivity.EXTRA_LATITUDE,
+            baseFence.latitude
+        )
+        val pickedLongitude = data.getDoubleExtra(
+            AmapLocationPickerActivity.EXTRA_LONGITUDE,
+            baseFence.longitude
+        )
+        val pickedName = data.getStringExtra(AmapLocationPickerActivity.EXTRA_LOCATION_NAME).orEmpty()
+        editingFence = baseFence.copy(
+            name = pickedName.takeIf { it.isNotBlank() && baseFence.name.isBlank() } ?: baseFence.name,
+            latitude = pickedLatitude,
+            longitude = pickedLongitude
+        )
+        pendingMapFence = null
+    }
+    fun launchFenceMapPicker(fence: LocationFence) {
+        pendingMapFence = fence
+        mapPickerLauncher.launch(
+            AmapLocationPickerActivity.createIntent(
+                context = context,
+                latitude = fence.latitude,
+                longitude = fence.longitude,
+                radius = fence.radiusMeters,
+                locationName = fence.name
+            )
+        )
     }
     val focusManager = LocalFocusManager.current
 
@@ -556,7 +604,10 @@ fun SettingsScreen(
                     icon = Icons.Default.LocationOn,
                     tone = languageTone(),
                     position = SettingsGroupPosition.Middle,
-                    onClick = { showLocationFencesDialog = true }
+                    onClick = {
+                        refreshLocationFences()
+                        showLocationFencesDialog = true
+                    }
                 )
                 NativeSwitchRow(
                     title = apiEnabledTitle,
@@ -806,12 +857,14 @@ fun SettingsScreen(
             fences = locationFences,
             onDismiss = { showLocationFencesDialog = false },
             onAdd = {
-                editingFence = LocationFence(
-                    id = "",
-                    name = "",
-                    latitude = 39.9042,
-                    longitude = 116.4074,
-                    radiusMeters = LocationFenceStore.DEFAULT_RADIUS_METERS
+                launchFenceMapPicker(
+                    LocationFence(
+                        id = "",
+                        name = "",
+                        latitude = 39.9042,
+                        longitude = 116.4074,
+                        radiusMeters = LocationFenceStore.DEFAULT_RADIUS_METERS
+                    )
                 )
             },
             onEdit = { editingFence = it },
@@ -826,6 +879,9 @@ fun SettingsScreen(
         LocationFenceEditorDialog(
             initialFence = fence,
             onDismiss = { editingFence = null },
+            onPickOnMap = { currentFence ->
+                launchFenceMapPicker(currentFence)
+            },
             onSave = { updatedFence ->
                 locationFenceStore.save(updatedFence)
                 refreshLocationFences()
@@ -885,51 +941,44 @@ private fun LocationFencesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.settings_location_fences)) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = stringResource(R.string.settings_location_fences))
+                Text(
+                    text = stringResource(R.string.settings_location_fences_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (fences.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_location_fences_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    LocationFenceEmptyState(onAdd = onAdd)
                 } else {
-                    fences.forEach { fence ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = fence.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(fences, key = { it.id }) { fence ->
+                            LocationFenceCard(
+                                fence = fence,
+                                onEdit = { onEdit(fence) },
+                                onDelete = { onDelete(fence) }
                             )
-                            Text(
-                                text = stringResource(
-                                    R.string.settings_location_fence_detail,
-                                    fence.latitude,
-                                    fence.longitude,
-                                    fence.radiusMeters.toInt()
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { onEdit(fence) }) {
-                                    Text(text = stringResource(R.string.common_edit))
-                                }
-                                TextButton(onClick = { onDelete(fence) }) {
-                                    Text(text = stringResource(R.string.common_delete))
-                                }
-                            }
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onAdd) {
+            FilledTonalButton(onClick = onAdd) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(text = stringResource(R.string.common_add))
             }
         },
@@ -942,21 +991,172 @@ private fun LocationFencesDialog(
 }
 
 @Composable
+private fun LocationFenceEmptyState(onAdd: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Map,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_location_fences_empty),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.settings_location_fences_empty_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FilledTonalButton(onClick = onAdd) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.common_add))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationFenceCard(
+    fence: LocationFence,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = fence.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_location_fence_radius_value,
+                            fence.radiusMeters.toInt()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.common_edit)
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.common_delete),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Text(
+                text = stringResource(
+                    R.string.settings_location_fence_detail,
+                    fence.latitude,
+                    fence.longitude,
+                    fence.radiusMeters.toInt()
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun LocationFenceEditorDialog(
     initialFence: LocationFence,
     onDismiss: () -> Unit,
+    onPickOnMap: (LocationFence) -> Unit,
     onSave: (LocationFence) -> Unit
 ) {
-    var name by rememberSaveable(initialFence.id) { mutableStateOf(initialFence.name) }
-    var latitude by rememberSaveable(initialFence.id) { mutableStateOf(initialFence.latitude.toString()) }
-    var longitude by rememberSaveable(initialFence.id) { mutableStateOf(initialFence.longitude.toString()) }
-    var radius by rememberSaveable(initialFence.id) { mutableStateOf(initialFence.radiusMeters.toInt().toString()) }
+    var name by rememberSaveable(initialFence.id, initialFence.name) { mutableStateOf(initialFence.name) }
+    var latitude by rememberSaveable(initialFence.id, initialFence.latitude) {
+        mutableStateOf(String.format("%.6f", initialFence.latitude))
+    }
+    var longitude by rememberSaveable(initialFence.id, initialFence.longitude) {
+        mutableStateOf(String.format("%.6f", initialFence.longitude))
+    }
+    var radius by rememberSaveable(initialFence.id, initialFence.radiusMeters) {
+        mutableStateOf(initialFence.radiusMeters.toInt().toString())
+    }
+    fun currentFence(): LocationFence {
+        return initialFence.copy(
+            name = name,
+            latitude = latitude.toDoubleOrNull() ?: initialFence.latitude,
+            longitude = longitude.toDoubleOrNull() ?: initialFence.longitude,
+            radiusMeters = radius.toDoubleOrNull() ?: initialFence.radiusMeters
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.settings_location_fence_edit_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilledTonalButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onPickOnMap(currentFence()) }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Map,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.settings_location_fence_pick_on_map))
+                }
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = name,
@@ -990,15 +1190,7 @@ private fun LocationFenceEditorDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onSave(
-                        initialFence.copy(
-                            name = name,
-                            latitude = latitude.toDoubleOrNull() ?: initialFence.latitude,
-                            longitude = longitude.toDoubleOrNull() ?: initialFence.longitude,
-                            radiusMeters = radius.toDoubleOrNull()
-                                ?: initialFence.radiusMeters
-                        )
-                    )
+                    onSave(currentFence())
                 }
             ) {
                 Text(text = stringResource(R.string.common_save))

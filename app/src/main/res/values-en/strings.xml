@@ -128,9 +128,12 @@
     <string name="settings_location_fences_desc">Manage reusable fences for location triggers.</string>
     <string name="settings_location_fences_count">%1$d saved</string>
     <string name="settings_location_fences_empty">No saved fences yet</string>
+    <string name="settings_location_fences_empty_desc">Pick a place on the map, then set a name and trigger radius.</string>
     <string name="settings_location_fence_detail">Lat %1$.6f, lon %2$.6f, radius %3$d m</string>
+    <string name="settings_location_fence_radius_value">Radius %1$d m</string>
     <string name="settings_location_fence_edit_title">Edit location fence</string>
     <string name="settings_location_fence_name">Fence name</string>
+    <string name="settings_location_fence_pick_on_map">Pick on map</string>
     <string name="settings_amap_api_key">AMap API Key</string>
     <string name="settings_amap_api_key_desc">Used by the location trigger map picker. Apply for a key with this app package and signing SHA1.</string>
     <string name="settings_amap_api_key_configured">Configured</string>
