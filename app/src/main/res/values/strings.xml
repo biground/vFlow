@@ -124,6 +124,13 @@
     <string name="settings_location_update_interval">位置触发器定位间隔</string>
     <string name="settings_location_update_interval_desc">准确模式的固定检查间隔，也是省电模式靠近围栏时的主动定位参考间隔。</string>
     <string name="settings_location_update_interval_value">%1$d 分钟</string>
+    <string name="settings_location_fences">位置围栏</string>
+    <string name="settings_location_fences_desc">管理位置触发器可复用的围栏。</string>
+    <string name="settings_location_fences_count">%1$d 个</string>
+    <string name="settings_location_fences_empty">暂无保存的围栏</string>
+    <string name="settings_location_fence_detail">纬度 %1$.6f，经度 %2$.6f，半径 %3$d 米</string>
+    <string name="settings_location_fence_edit_title">编辑位置围栏</string>
+    <string name="settings_location_fence_name">围栏名称</string>
     <string name="settings_amap_api_key">高德地图 API Key</string>
     <string name="settings_amap_api_key_desc">用于位置触发器的地图选点。需使用当前应用包名和签名申请。</string>
     <string name="settings_amap_api_key_configured">已配置</string>
@@ -1039,6 +1046,8 @@
     <string name="trigger_constraints_delete_message">确定要删除“%1$s”吗？</string>
     <string name="trigger_constraints_disabled_suffix">已停用</string>
     <string name="button_pick_location_on_map">地图选点</string>
+    <string name="button_select_location_fence">选择已保存围栏</string>
+    <string name="location_trigger_fence_auto_save_hint">保存触发器时会自动创建或更新围栏</string>
     <string name="amap_picker_missing_key_title">未配置高德 Key</string>
     <string name="amap_picker_missing_key_message">请先在设置中配置高德地图 API Key，然后再使用地图选点。</string>
     <string name="amap_picker_confirm">使用此位置</string>

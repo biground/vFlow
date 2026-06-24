@@ -871,6 +871,7 @@
     <string name="module_vflow_trigger_location_name">Location Trigger</string>
     <string name="module_vflow_trigger_location_desc">Trigger workflow when entering or leaving a specific area</string>
     <string name="param_vflow_trigger_location_event_name">Event</string>
+    <string name="param_vflow_trigger_location_fence_id_name">Fence ID</string>
     <string name="param_vflow_trigger_location_latitude_name">Latitude</string>
     <string name="param_vflow_trigger_location_longitude_name">Longitude</string>
     <string name="param_vflow_trigger_location_radius_name">Radius (meters)</string>

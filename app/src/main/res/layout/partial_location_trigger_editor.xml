@@ -152,4 +152,22 @@
             android:inputType="text" />
     </com.google.android.material.textfield.TextInputLayout>
 
+    <TextView
+        android:id="@+id/text_selected_fence"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/location_trigger_fence_auto_save_hint"
+        android:textSize="12sp"
+        android:layout_marginBottom="8dp"
+        android:textColor="?android:attr/textColorSecondary" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_select_location_fence"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/button_select_location_fence"
+        android:layout_marginBottom="8dp"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        app:icon="@drawable/rounded_location_on_24" />
+
 </LinearLayout>

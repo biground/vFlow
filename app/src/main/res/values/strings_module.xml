@@ -890,6 +890,7 @@
     <string name="module_vflow_trigger_location_name">位置触发器</string>
     <string name="module_vflow_trigger_location_desc">当进入或离开指定区域时触发工作流</string>
     <string name="param_vflow_trigger_location_event_name">事件</string>
+    <string name="param_vflow_trigger_location_fence_id_name">围栏 ID</string>
     <string name="param_vflow_trigger_location_latitude_name">纬度</string>
     <string name="param_vflow_trigger_location_longitude_name">经度</string>
     <string name="param_vflow_trigger_location_radius_name">半径（米）</string>
