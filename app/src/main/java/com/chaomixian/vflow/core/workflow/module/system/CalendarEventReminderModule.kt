@@ -62,7 +62,7 @@ private data class CalendarEventReminderEventMatch(
 )
 
 object CalendarEventReminderSupport {
-    private val placeholderRegex = Regex("""\{([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)])?}""")
+    private val placeholderRegex = Regex("""\{([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)\])?}""")
     private val unresolvedPlaceholderRegex = Regex("""\{[^}]+}""")
     private val splitRegex = Regex("""[，,、]""")
 
