@@ -2952,6 +2952,7 @@
     <string name="param_vflow_device_text_to_speech_pitch_name">Pitch</string>
     <string name="param_vflow_device_text_to_speech_queue_mode_name">Queue Mode</string>
     <string name="param_vflow_device_text_to_speech_await_completion_name">Wait for Completion</string>
+    <string name="param_vflow_device_text_to_speech_execution_mode_name">Execution Mode</string>
     <string name="output_vflow_device_text_to_speech_success_name">Success</string>
     <string name="summary_vflow_device_text_to_speech_prefix">Speak:</string>
     <string name="error_vflow_device_text_to_speech_no_text">Text is empty</string>
@@ -2985,6 +2986,8 @@
     <string name="option_vflow_device_text_to_speech_language_ar_sa">Arabic</string>
     <string name="option_vflow_device_text_to_speech_queue_flush">Flush</string>
     <string name="option_vflow_device_text_to_speech_queue_add">Add</string>
+    <string name="option_vflow_device_text_to_speech_execution_blocking">Blocking</string>
+    <string name="option_vflow_device_text_to_speech_execution_non_blocking">Non-blocking</string>
 
     <!-- vflow.system.darkmode -->
     <string name="module_vflow_system_darkmode_name">Dark Mode</string>

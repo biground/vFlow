@@ -49,6 +49,9 @@ class TextToSpeechModule : BaseModule() {
         private const val QUEUE_FLUSH = "flush"
         private const val QUEUE_ADD = "add"
 
+        internal const val EXECUTION_MODE_BLOCKING = "blocking"
+        internal const val EXECUTION_MODE_NON_BLOCKING = "non_blocking"
+
         private val LANGUAGE_OPTIONS = listOf(
             LANGUAGE_AUTO,
             LANGUAGE_ZH_CN,
@@ -66,6 +69,7 @@ class TextToSpeechModule : BaseModule() {
         )
 
         private val QUEUE_OPTIONS = listOf(QUEUE_FLUSH, QUEUE_ADD)
+        private val EXECUTION_MODE_OPTIONS = listOf(EXECUTION_MODE_BLOCKING, EXECUTION_MODE_NON_BLOCKING)
 
         private val LANGUAGE_LEGACY_MAP = mapOf(
             "自动" to LANGUAGE_AUTO,
@@ -88,8 +92,46 @@ class TextToSpeechModule : BaseModule() {
             "追加" to QUEUE_ADD
         )
 
+        private val EXECUTION_MODE_LEGACY_MAP = mapOf(
+            "阻塞" to EXECUTION_MODE_BLOCKING,
+            "Blocking" to EXECUTION_MODE_BLOCKING,
+            "等待朗读完成" to EXECUTION_MODE_BLOCKING,
+            "Wait for Completion" to EXECUTION_MODE_BLOCKING,
+            "非阻塞" to EXECUTION_MODE_NON_BLOCKING,
+            "Non-blocking" to EXECUTION_MODE_NON_BLOCKING,
+            "Non-blocking Mode" to EXECUTION_MODE_NON_BLOCKING
+        )
+
+        internal val EXECUTION_MODE_INPUT_DEFINITION = InputDefinition(
+            id = "executionMode",
+            name = "执行模式",
+            staticType = ParameterType.ENUM,
+            defaultValue = EXECUTION_MODE_BLOCKING,
+            options = EXECUTION_MODE_OPTIONS,
+            inputStyle = InputStyle.CHIP_GROUP,
+            isFolded = true,
+            acceptsMagicVariable = false,
+            nameStringRes = R.string.param_vflow_device_text_to_speech_execution_mode_name,
+            optionsStringRes = listOf(
+                R.string.option_vflow_device_text_to_speech_execution_blocking,
+                R.string.option_vflow_device_text_to_speech_execution_non_blocking
+            ),
+            legacyValueMap = EXECUTION_MODE_LEGACY_MAP
+        )
+
         private const val TTS_INIT_TIMEOUT_MS = 5_000L
         private const val SETTING_TTS_DEFAULT_SYNTH = "tts_default_synth"
+
+        internal fun shouldAwaitCompletion(
+            rawExecutionMode: String?,
+            legacyAwaitCompletion: Boolean?
+        ): Boolean {
+            return when (EXECUTION_MODE_INPUT_DEFINITION.normalizeEnumValueOrNull(rawExecutionMode)) {
+                EXECUTION_MODE_BLOCKING -> true
+                EXECUTION_MODE_NON_BLOCKING -> false
+                else -> legacyAwaitCompletion ?: true
+            }
+        }
     }
 
     override val id = "vflow.device.text_to_speech"
@@ -114,7 +156,7 @@ class TextToSpeechModule : BaseModule() {
             "speechRate" to "Optional speaking speed multiplier, usually around 1.0.",
             "pitch" to "Optional voice pitch multiplier, usually around 1.0.",
             "queueMode" to "Use flush to replace current speech or add to queue.",
-            "awaitCompletion" to "Set true if later steps should wait for playback to finish."
+            "executionMode" to "Use blocking if later steps should wait for speech to finish, or non_blocking to continue immediately."
         ),
         requiredInputIds = setOf("text")
     )
@@ -203,16 +245,8 @@ class TextToSpeechModule : BaseModule() {
             legacyValueMap = QUEUE_LEGACY_MAP
         ),
 
-        // 高级设置：等待完成
-        InputDefinition(
-            id = "awaitCompletion",
-            name = "等待朗读完成",
-            staticType = ParameterType.BOOLEAN,
-            defaultValue = true,
-            inputStyle = InputStyle.SWITCH,
-            isFolded = true,
-            nameStringRes = R.string.param_vflow_device_text_to_speech_await_completion_name
-        )
+        // 高级设置：执行模式
+        EXECUTION_MODE_INPUT_DEFINITION
     )
 
     override fun getOutputs(step: ActionStep?): List<OutputDefinition> = listOf(
@@ -262,7 +296,11 @@ class TextToSpeechModule : BaseModule() {
         val pitch = context.getVariableAsNumber("pitch") ?: 1.0
         val rawQueueMode = context.getVariableAsString("queueMode", QUEUE_FLUSH)
         val queueMode = inputsById["queueMode"]?.normalizeEnumValue(rawQueueMode) ?: rawQueueMode
-        val awaitCompletion = context.getVariableAsBoolean("awaitCompletion") ?: true
+        val rawExecutionMode = context.getVariableAsString("executionMode", "").ifBlank { null }
+        val awaitCompletion = shouldAwaitCompletion(
+            rawExecutionMode = rawExecutionMode,
+            legacyAwaitCompletion = context.getVariableAsBoolean("awaitCompletion")
+        )
 
         // 验证参数范围
         if (speechRate < 0.5 || speechRate > 2.0) {

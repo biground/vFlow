@@ -2989,6 +2989,7 @@
     <string name="param_vflow_device_text_to_speech_pitch_name">语调</string>
     <string name="param_vflow_device_text_to_speech_queue_mode_name">排队模式</string>
     <string name="param_vflow_device_text_to_speech_await_completion_name">等待朗读完成</string>
+    <string name="param_vflow_device_text_to_speech_execution_mode_name">执行模式</string>
     <string name="output_vflow_device_text_to_speech_success_name">是否成功</string>
     <string name="summary_vflow_device_text_to_speech_prefix">朗读:</string>
     <string name="error_vflow_device_text_to_speech_no_text">文本为空</string>
@@ -3022,6 +3023,8 @@
     <string name="option_vflow_device_text_to_speech_language_ar_sa">阿拉伯语</string>
     <string name="option_vflow_device_text_to_speech_queue_flush">替换</string>
     <string name="option_vflow_device_text_to_speech_queue_add">追加</string>
+    <string name="option_vflow_device_text_to_speech_execution_blocking">阻塞</string>
+    <string name="option_vflow_device_text_to_speech_execution_non_blocking">非阻塞</string>
 
     <!-- vflow.system.darkmode -->
     <string name="module_vflow_system_darkmode_name">深色模式</string>
