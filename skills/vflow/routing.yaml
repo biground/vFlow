@@ -1,0 +1,91 @@
+# Canonical Codex routing manifest for vFlow.
+# When routes change, update this file first, then sync SKILL.md, AGENTS.md,
+# and affected workflows in the same change.
+
+always_read:
+  - rules/project-rules.md
+  - routing.yaml
+
+tasks:
+  - id: feature-development
+    labels:
+      en: Feature or behavior change
+      zh: 新功能 / 行为调整 / 重构
+    route: read branch and build rules, then follow feature workflow
+    required_reads:
+      - rules/git-workflow.md
+      - rules/android-build.md
+      - references/branch-map.md
+    workflow: workflows/feature-development.md
+    trigger_examples:
+      - 帮我加一个触发器
+      - 优化工作流编辑器行为
+      - refactor this feature
+
+  - id: bug-fix
+    labels:
+      en: Bug fix or failing test
+      zh: 修复 bug / 排查异常 / 测试失败
+    route: reproduce, isolate, fix narrowly, then verify
+    required_reads:
+      - rules/git-workflow.md
+      - rules/android-build.md
+      - references/gotchas.md
+    workflow: workflows/bug-fix.md
+    trigger_examples:
+      - 这个功能有 bug
+      - 测试挂了
+      - fix this crash
+
+  - id: build-and-install
+    labels:
+      en: Build, test, install, or package
+      zh: 构建 / 测试 / 安装 / 打包
+    route: apply pinned Android environment and package from integration branch when final install is requested
+    required_reads:
+      - rules/android-build.md
+      - rules/git-workflow.md
+    workflow: workflows/build-and-install.md
+    trigger_examples:
+      - 打包安装
+      - 装主分支包
+      - run assembleDebug
+
+  - id: git-integration
+    labels:
+      en: Branch, merge, PR, or upstream sync
+      zh: 分支 / 合并 / PR / 上游同步
+    route: classify feature ownership, preserve upstream PR boundaries, use Chinese Conventional Commit messages
+    required_reads:
+      - rules/git-workflow.md
+      - references/branch-map.md
+    workflow: workflows/git-integration.md
+    trigger_examples:
+      - 合并到主分支
+      - 给原作者提 PR
+      - 切到蓝牙分支
+
+  - id: update-rules
+    labels:
+      en: Update rules or record lessons
+      zh: 更新规则 / 记录经验 / 整理项目规范
+    route: classify content, update activation path, and verify no drift
+    required_reads:
+      - rules/project-rules.md
+      - references/gotchas.md
+    workflow: workflows/update-rules.md
+    trigger_examples:
+      - 记录这个规则
+      - 整理项目开发规范
+      - update the project skill rules
+
+  - id: other
+    labels:
+      en: Other or unlisted task
+      zh: 其他任务
+    route: read Always Read files, then choose the closest workflow; ask only when scope or risk is unclear
+    required_reads:
+      - rules/project-rules.md
+    workflow: workflows/task-closure.md
+    trigger_examples:
+      - 其他没有明确路由的任务
