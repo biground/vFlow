@@ -702,6 +702,8 @@
     <string name="editor_more_advanced_settings">Advanced Settings</string>
     <string name="editor_more_ai_generate">AI Generate</string>
     <string name="editor_more_ui_inspector">UI Inspector</string>
+    <string name="editor_more_reverse_workflow">Generate reverse workflow</string>
+    <string name="editor_toast_reverse_workflow_generated">Generated reverse workflow: %s</string>
     <string name="add_workflow">Add workflow</string>
 
     <!-- Workflow Metadata -->

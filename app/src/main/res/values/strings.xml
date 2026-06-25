@@ -702,6 +702,8 @@
     <string name="editor_more_advanced_settings">高级设置</string>
     <string name="editor_more_ai_generate">AI 生成</string>
     <string name="editor_more_ui_inspector">UI 检查器</string>
+    <string name="editor_more_reverse_workflow">生成反向工作流</string>
+    <string name="editor_toast_reverse_workflow_generated">已生成反向工作流：%s</string>
     <string name="add_workflow">添加工作流</string>
 
     <!-- Workflow Metadata -->

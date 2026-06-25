@@ -49,6 +49,7 @@ import com.chaomixian.vflow.core.workflow.TriggerExecutionCoordinator
 import com.chaomixian.vflow.core.workflow.WorkflowEnumMigration
 import com.chaomixian.vflow.core.workflow.WorkflowJumpReferenceUpdater
 import com.chaomixian.vflow.core.workflow.WorkflowManager
+import com.chaomixian.vflow.core.workflow.WorkflowReverseGenerator
 import com.chaomixian.vflow.core.workflow.WorkflowVisuals
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.core.workflow.model.TriggerSpec
@@ -2122,10 +2123,35 @@ class WorkflowEditorActivity : BaseActivity() {
             dismissAllSheets()
             inspectorInsertController.startInspector()
         }
+        sheet.onReverseWorkflowClicked = {
+            generateReverseWorkflowTemplate()
+        }
         sheet.onMetadataSaved = { updatedWorkflow ->
             currentWorkflow = updatedWorkflow
         }
         sheet.show(supportFragmentManager, "EditorMoreOptionsSheet")
+    }
+
+    private fun generateReverseWorkflowTemplate() {
+        val sourceWorkflow = buildWorkflowForReverseGeneration() ?: return
+        val reversedWorkflow = WorkflowReverseGenerator.generate(sourceWorkflow)
+        workflowManager.saveWorkflow(reversedWorkflow)
+        toast(getString(R.string.editor_toast_reverse_workflow_generated, reversedWorkflow.name))
+    }
+
+    private fun buildWorkflowForReverseGeneration(): Workflow? {
+        val name = nameEditText.text.toString().trim()
+        if (name.isBlank()) {
+            toast(R.string.editor_toast_workflow_name_empty)
+            return null
+        }
+
+        return currentWorkflow?.copy(
+            name = name,
+            triggers = triggerSteps.map(::normalizeActionStep),
+            steps = actionSteps.map { step -> step.copy(parameters = normalizeStepParameters(step.parameters)) }
+        )?.withTriggerConstraints(workflowTriggerConstraints.map(::normalizeActionStep))
+            ?: createDraftWorkflow(name)
     }
 
     private fun dismissAllSheets() {
