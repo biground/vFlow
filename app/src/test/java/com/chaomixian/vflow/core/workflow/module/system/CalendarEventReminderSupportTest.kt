@@ -43,4 +43,42 @@ class CalendarEventReminderSupportTest {
             CalendarEventReminderSupport.cleanTitle("下班后买菜下班后顺路", "下班后")
         )
     }
+
+    @Test
+    fun `filterEventsForRange excludes stale instances returned by calendar provider`() {
+        val dayStart = 1_000_000L
+        val dayEndExclusive = dayStart + 86_400_000L
+        val twoDaysBefore = CalendarEventRecord(
+            title = "两天前提醒",
+            description = "",
+            startMillis = dayStart - 2 * 86_400_000L,
+            endMillis = dayStart - 2 * 86_400_000L + 3_600_000L
+        )
+        val overlapsStart = CalendarEventRecord(
+            title = "昨天跨到今天",
+            description = "",
+            startMillis = dayStart - 3_600_000L,
+            endMillis = dayStart + 3_600_000L
+        )
+        val today = CalendarEventRecord(
+            title = "今天提醒",
+            description = "",
+            startMillis = dayStart + 10_000L,
+            endMillis = dayStart + 20_000L
+        )
+        val tomorrow = CalendarEventRecord(
+            title = "明天提醒",
+            description = "",
+            startMillis = dayEndExclusive,
+            endMillis = dayEndExclusive + 3_600_000L
+        )
+
+        val filtered = CalendarEventReminderSupport.filterEventsForRange(
+            events = listOf(twoDaysBefore, overlapsStart, today, tomorrow),
+            startMillis = dayStart,
+            endMillisExclusive = dayEndExclusive
+        )
+
+        assertEquals(listOf(overlapsStart, today), filtered)
+    }
 }
