@@ -47,6 +47,25 @@ data class CalendarEventReminderMatch(
 )
 
 object CalendarEventReminderSupport {
+    fun filterEventsForRange(
+        events: List<CalendarEventRecord>,
+        startMillis: Long,
+        endMillisExclusive: Long
+    ): List<CalendarEventRecord> {
+        if (endMillisExclusive <= startMillis) return emptyList()
+
+        return events
+            .filter { event ->
+                val eventEndExclusive = if (event.endMillis > event.startMillis) {
+                    event.endMillis
+                } else {
+                    event.startMillis + 1L
+                }
+                event.startMillis < endMillisExclusive && eventEndExclusive > startMillis
+            }
+            .sortedBy { it.startMillis }
+    }
+
     fun matchEvents(
         events: List<CalendarEventRecord>,
         keyword: String,
@@ -232,10 +251,10 @@ class CalendarEventReminderModule : BaseModule() {
     }
 
     private fun queryTodayEvents(): List<CalendarEventRecord> {
-        val (startMillis, endMillis) = todayRangeMillis()
+        val (startMillis, endMillisExclusive) = todayRangeMillis()
         val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(uriBuilder, startMillis)
-        ContentUris.appendId(uriBuilder, endMillis)
+        ContentUris.appendId(uriBuilder, endMillisExclusive)
 
         val projection = arrayOf(
             CalendarContract.Instances.EVENT_ID,
@@ -280,7 +299,11 @@ class CalendarEventReminderModule : BaseModule() {
             }
         }
 
-        return events
+        return CalendarEventReminderSupport.filterEventsForRange(
+            events = events,
+            startMillis = startMillis,
+            endMillisExclusive = endMillisExclusive
+        )
     }
 
     private fun todayRangeMillis(): Pair<Long, Long> {
@@ -292,7 +315,6 @@ class CalendarEventReminderModule : BaseModule() {
         }
         val end = (start.clone() as Calendar).apply {
             add(Calendar.DAY_OF_MONTH, 1)
-            add(Calendar.MILLISECOND, -1)
         }
         return start.timeInMillis to end.timeInMillis
     }
