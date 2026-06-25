@@ -284,7 +284,7 @@ class CalendarEventReminderModule : BaseModule() {
         workflowStepDescription = "Read today's calendar events, filter by a keyword, remove the first keyword occurrence from reminder text, and return all matches.",
         inputHints = mapOf(
             "keyword" to "Keyword or newline-separated keywords to search in event titles, such as 下班后.",
-            "includeDescription" to "Also search event descriptions when true.",
+            "includeDescription" to "Match event descriptions with the same keywords when true.",
             "reminderTemplate" to "Optional reminder text prefix template. Supports {count}, {search}, {search[0]}, and {matched}."
         ),
         requiredInputIds = setOf("keyword")
@@ -317,7 +317,7 @@ class CalendarEventReminderModule : BaseModule() {
         ),
         InputDefinition(
             id = "includeDescription",
-            name = "同时搜索描述",
+            name = "匹配日程描述",
             staticType = ParameterType.BOOLEAN,
             defaultValue = false,
             inputStyle = InputStyle.SWITCH,
