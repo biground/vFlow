@@ -15,6 +15,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.module.CustomEditorViewHolder
+import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.ModuleUIProvider
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.StandardControlFactory
@@ -30,6 +31,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         lateinit var advancedContainer: LinearLayout
         lateinit var expandArrow: ImageView
         lateinit var previewText: TextView
+        lateinit var inputs: Map<String, InputDefinition>
     }
 
     override fun getHandledInputIds(): Set<String> = setOf(
@@ -50,6 +52,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         val holder = ViewHolder(createRoot(context))
         val module = CalendarEventReminderModule()
         val inputs = module.getInputs().associateBy { it.id }
+        holder.inputs = inputs
         val keywordInput = inputs.getValue("keyword")
         val includeDescriptionInput = inputs.getValue("includeDescription")
         val reminderTemplateInput = inputs.getValue("reminderTemplate")
@@ -91,7 +94,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         holder.advancedContainer.isVisible = shouldExpand
         holder.expandArrow.rotation = if (shouldExpand) 180f else 0f
 
-        bindPreviewUpdates(holder, onParametersChanged)
+        bindPreviewUpdates(holder)
         updatePreview(holder)
         return holder
     }
@@ -179,17 +182,15 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         }
     }
 
-    private fun bindPreviewUpdates(holder: ViewHolder, onParametersChanged: () -> Unit) {
+    private fun bindPreviewUpdates(holder: ViewHolder) {
         findTextInputs(holder.keywordRow).forEach { input ->
             input.doAfterTextChanged {
                 updatePreview(holder)
-                onParametersChanged()
             }
         }
         findTextInputs(holder.reminderTemplateRow).forEach { input ->
             input.doAfterTextChanged {
                 updatePreview(holder)
-                onParametersChanged()
             }
         }
     }
@@ -197,13 +198,13 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
     private fun updatePreview(holder: ViewHolder) {
         val keywordValue = StandardControlFactory.readValueFromInputRow(
             holder.keywordRow,
-            CalendarEventReminderModule().getInputs().first { it.id == "keyword" }
+            holder.inputs.getValue("keyword")
         )
         val searchTerms = CalendarEventReminderSupport.parseSearchTerms(keywordValue)
             .ifEmpty { listOf("下班后", "晚上") }
         val templateValue = StandardControlFactory.readValueFromInputRow(
             holder.reminderTemplateRow,
-            CalendarEventReminderModule().getInputs().first { it.id == "reminderTemplate" }
+            holder.inputs.getValue("reminderTemplate")
         )?.toString().orEmpty()
         val preview = CalendarEventReminderSupport.renderReminderText(
             template = templateValue,
@@ -244,16 +245,15 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
 
     override fun readFromEditor(holder: CustomEditorViewHolder): Map<String, Any?> {
         val h = holder as ViewHolder
-        val inputs = CalendarEventReminderModule().getInputs().associateBy { it.id }
         return mapOf(
-            "keyword" to StandardControlFactory.readValueFromInputRow(h.keywordRow, inputs.getValue("keyword")),
+            "keyword" to StandardControlFactory.readValueFromInputRow(h.keywordRow, h.inputs.getValue("keyword")),
             "includeDescription" to StandardControlFactory.readValueFromInputRow(
                 h.includeDescriptionRow,
-                inputs.getValue("includeDescription")
+                h.inputs.getValue("includeDescription")
             ),
             "reminderTemplate" to StandardControlFactory.readValueFromInputRow(
                 h.reminderTemplateRow,
-                inputs.getValue("reminderTemplate")
+                h.inputs.getValue("reminderTemplate")
             )
         )
     }
