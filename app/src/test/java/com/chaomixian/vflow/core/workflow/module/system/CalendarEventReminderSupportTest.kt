@@ -1,5 +1,7 @@
 package com.chaomixian.vflow.core.workflow.module.system
 
+import com.chaomixian.vflow.core.types.basic.VList
+import com.chaomixian.vflow.core.types.basic.VString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,5 +82,80 @@ class CalendarEventReminderSupportTest {
         )
 
         assertEquals(listOf(overlapsStart, today), filtered)
+    }
+
+    @Test
+    fun `parseSearchTerms supports multiline comma text and list values`() {
+        assertEquals(
+            listOf("下班后", "晚上"),
+            CalendarEventReminderSupport.parseSearchTerms("下班后\n晚上")
+        )
+        assertEquals(
+            listOf("下班后", "晚上", "记得"),
+            CalendarEventReminderSupport.parseSearchTerms("下班后，晚上、记得")
+        )
+        assertEquals(
+            listOf("下班后", "晚上"),
+            CalendarEventReminderSupport.parseSearchTerms(
+                VList(listOf(VString("下班后"), VString("晚上")))
+            )
+        )
+    }
+
+    @Test
+    fun `matchEvents matches multiple terms once and records matched term`() {
+        val events = listOf(
+            CalendarEventRecord(title = "下班后晚上拿快递", description = "", startMillis = 1000L, endMillis = 2000L),
+            CalendarEventRecord(title = "晚上买菜", description = "", startMillis = 3000L, endMillis = 4000L)
+        )
+
+        val result = CalendarEventReminderSupport.matchEvents(
+            events = events,
+            searchTerms = listOf("下班后", "晚上"),
+            includeDescription = false,
+            reminderTemplate = ""
+        ).getOrThrow()
+
+        assertEquals(2, result.matchedEvents.size)
+        assertEquals(listOf("下班后", "晚上"), result.matchedSearchTerms)
+        assertEquals(listOf(0, 1), result.matchedSearchIndices)
+        assertEquals(listOf("晚上拿快递", "买菜"), result.cleanedTitles)
+        assertEquals(
+            "找到 2 条下班后提醒：\n1. 晚上拿快递\n2. 买菜",
+            result.matchedText
+        )
+    }
+
+    @Test
+    fun `renderReminderText supports placeholders and reports template errors`() {
+        val context = CalendarEventReminderTemplateContext(
+            count = 2,
+            searchTerms = listOf("下班后", "晚上"),
+            cleanedTitles = listOf("拿快递", "买菜")
+        )
+
+        assertEquals(
+            "找到 2 条 下班后 后提醒：\n1. 拿快递\n2. 买菜",
+            CalendarEventReminderSupport.renderReminderText(
+                template = "找到 {count} 条 {search[0]} 后提醒：",
+                context = context
+            ).getOrThrow()
+        )
+        assertEquals(
+            "搜索 下班后、晚上：拿快递、买菜\n1. 拿快递\n2. 买菜",
+            CalendarEventReminderSupport.renderReminderText(
+                template = "搜索 {search}：{matched}",
+                context = context
+            ).getOrThrow()
+        )
+        assertTrue(
+            CalendarEventReminderSupport.renderReminderText("找到 {foo}", context).isFailure
+        )
+        assertTrue(
+            CalendarEventReminderSupport.renderReminderText("找到 {search[2]}", context).isFailure
+        )
+        assertTrue(
+            CalendarEventReminderSupport.renderReminderText("找到 {search[x]}", context).isFailure
+        )
     }
 }

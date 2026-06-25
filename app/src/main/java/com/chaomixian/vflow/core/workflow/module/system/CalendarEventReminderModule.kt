@@ -40,13 +40,32 @@ data class CalendarEventRecord(
 
 data class CalendarEventReminderMatch(
     val found: Boolean,
+    val searchTerms: List<String>,
     val matchedEvents: List<CalendarEventRecord>,
+    val matchedSearchTerms: List<String>,
+    val matchedSearchIndices: List<Int>,
     val cleanedTitles: List<String>,
     val matchedText: String,
     val rawText: String
 )
 
+data class CalendarEventReminderTemplateContext(
+    val count: Int,
+    val searchTerms: List<String>,
+    val cleanedTitles: List<String>
+)
+
+private data class CalendarEventReminderEventMatch(
+    val event: CalendarEventRecord,
+    val searchTerm: String,
+    val searchIndex: Int
+)
+
 object CalendarEventReminderSupport {
+    private val placeholderRegex = Regex("""\{([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)])?}""")
+    private val unresolvedPlaceholderRegex = Regex("""\{[^}]+}""")
+    private val splitRegex = Regex("""[，,、]""")
+
     fun filterEventsForRange(
         events: List<CalendarEventRecord>,
         startMillis: Long,
@@ -66,38 +85,109 @@ object CalendarEventReminderSupport {
             .sortedBy { it.startMillis }
     }
 
+    fun parseSearchTerms(value: Any?): List<String> {
+        return when (value) {
+            is VList -> value.raw.map { it.asString().trim() }.filter { it.isNotEmpty() }
+            is VString -> parseSearchTerms(value.raw)
+            is VObject -> parseSearchTerms(value.asString())
+            is String -> parseSearchTermsFromString(value)
+            null -> emptyList()
+            else -> parseSearchTerms(value.toString())
+        }
+    }
+
+    private fun parseSearchTermsFromString(value: String): List<String> {
+        val source = value.trim()
+        if (source.isEmpty()) return emptyList()
+        val parts = if (source.contains('\n') || source.contains('\r')) {
+            source.lineSequence()
+        } else {
+            splitRegex.splitToSequence(source)
+        }
+        return parts
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .toList()
+    }
+
     fun matchEvents(
         events: List<CalendarEventRecord>,
         keyword: String,
         includeDescription: Boolean
-    ): CalendarEventReminderMatch {
-        val normalizedKeyword = keyword.trim()
-        if (normalizedKeyword.isEmpty()) {
+    ): CalendarEventReminderMatch = matchEvents(
+        events = events,
+        searchTerms = listOf(keyword),
+        includeDescription = includeDescription,
+        reminderTemplate = ""
+    ).getOrThrow()
+
+    fun matchEvents(
+        events: List<CalendarEventRecord>,
+        searchTerms: List<String>,
+        includeDescription: Boolean,
+        reminderTemplate: String
+    ): Result<CalendarEventReminderMatch> {
+        val normalizedSearchTerms = searchTerms.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (normalizedSearchTerms.isEmpty()) {
             return CalendarEventReminderMatch(
                 found = false,
+                searchTerms = emptyList(),
                 matchedEvents = emptyList(),
+                matchedSearchTerms = emptyList(),
+                matchedSearchIndices = emptyList(),
                 cleanedTitles = emptyList(),
                 matchedText = "",
                 rawText = ""
-            )
+            ).let { Result.success(it) }
         }
 
         val matched = events
             .sortedBy { it.startMillis }
-            .filter { event ->
-                event.title.contains(normalizedKeyword, ignoreCase = true) ||
-                    (includeDescription && event.description.contains(normalizedKeyword, ignoreCase = true))
+            .mapNotNull { event ->
+                normalizedSearchTerms.firstIndexedMatch { searchTerm ->
+                    event.title.contains(searchTerm, ignoreCase = true) ||
+                        (includeDescription && event.description.contains(searchTerm, ignoreCase = true))
+                }?.let { (index, searchTerm) ->
+                    CalendarEventReminderEventMatch(event, searchTerm, index)
+                }
             }
-        val cleanedTitles = matched.map { cleanTitle(it.title, normalizedKeyword) }
-        val rawTitles = matched.map { it.title.ifBlank { it.description.ifBlank { normalizedKeyword } } }
+        val cleanedTitles = matched.map { cleanTitle(it.event.title, it.searchTerm) }
+        val rawTitles = matched.map { it.event.title.ifBlank { it.event.description.ifBlank { it.searchTerm } } }
+        val matchedText = renderReminderText(
+            template = reminderTemplate,
+            context = CalendarEventReminderTemplateContext(
+                count = matched.size,
+                searchTerms = normalizedSearchTerms,
+                cleanedTitles = cleanedTitles
+            )
+        ).getOrElse { return Result.failure(it) }
+        val rawText = renderReminderText(
+            template = reminderTemplate,
+            context = CalendarEventReminderTemplateContext(
+                count = matched.size,
+                searchTerms = normalizedSearchTerms,
+                cleanedTitles = rawTitles
+            )
+        ).getOrElse { return Result.failure(it) }
 
-        return CalendarEventReminderMatch(
+        return Result.success(CalendarEventReminderMatch(
             found = matched.isNotEmpty(),
-            matchedEvents = matched,
+            searchTerms = normalizedSearchTerms,
+            matchedEvents = matched.map { it.event },
+            matchedSearchTerms = matched.map { it.searchTerm },
+            matchedSearchIndices = matched.map { it.searchIndex },
             cleanedTitles = cleanedTitles,
-            matchedText = formatReminderText(normalizedKeyword, cleanedTitles),
-            rawText = formatReminderText(normalizedKeyword, rawTitles)
-        )
+            matchedText = matchedText,
+            rawText = rawText
+        ))
+    }
+
+    private inline fun List<String>.firstIndexedMatch(predicate: (String) -> Boolean): Pair<Int, String>? {
+        forEachIndexed { index, value ->
+            if (predicate(value)) return index to value
+        }
+        return null
     }
 
     fun cleanTitle(title: String, keyword: String): String {
@@ -115,26 +205,68 @@ object CalendarEventReminderSupport {
         return cleaned.ifBlank { source }
     }
 
-    private fun formatReminderText(keyword: String, titles: List<String>): String {
-        if (titles.isEmpty()) return ""
+    fun renderReminderText(
+        template: String,
+        context: CalendarEventReminderTemplateContext
+    ): Result<String> {
+        if (context.cleanedTitles.isEmpty()) return Result.success("")
+        val prefixTemplate = template.ifBlank { "找到 {count} 条{search[0]}提醒：" }
+        var templateError: IllegalArgumentException? = null
+        val prefix = placeholderRegex.replace(prefixTemplate) { matchResult ->
+            val key = matchResult.groupValues[1]
+            val indexText = matchResult.groupValues.getOrNull(2).orEmpty()
+            val replacement = when (key) {
+                "count" -> context.count.toString()
+                "search" -> {
+                    if (indexText.isNotEmpty()) {
+                        val index = indexText.toInt()
+                        context.searchTerms.getOrNull(index)
+                            ?: run {
+                                templateError = IllegalArgumentException("search[$index] 超出范围，当前只有 ${context.searchTerms.size} 个搜索字符串")
+                                ""
+                            }
+                    } else {
+                        context.searchTerms.joinToString("、")
+                    }
+                }
+                "matched" -> context.cleanedTitles.joinToString("、")
+                else -> {
+                    templateError = IllegalArgumentException("未知模板变量：{${matchResult.groupValues[1]}}")
+                    ""
+                }
+            }
+            replacement
+        }.ifBlank {
+            placeholderRegex.replace("找到 {count} 条{search[0]}提醒：") { matchResult ->
+                when (val key = matchResult.groupValues[1]) {
+                    "count" -> context.count.toString()
+                    "search" -> context.searchTerms.firstOrNull().orEmpty()
+                    else -> "{$key}"
+                }
+            }
+        }
+        if (templateError == null) {
+            unresolvedPlaceholderRegex.find(prefix)?.let { unresolved ->
+                templateError = IllegalArgumentException("未知模板变量：${unresolved.value}")
+            }
+        }
+        templateError?.let { return Result.failure(it) }
+
         return buildString {
-            append("找到 ")
-            append(titles.size)
-            append(" 条")
-            append(keyword)
-            append("提醒：")
-            titles.forEachIndexed { index, title ->
+            append(prefix)
+            context.cleanedTitles.forEachIndexed { index, title ->
                 append('\n')
                 append(index + 1)
                 append(". ")
                 append(title)
             }
-        }
+        }.let { Result.success(it) }
     }
 }
 
 class CalendarEventReminderModule : BaseModule() {
     override val id = "vflow.system.find_calendar_events"
+    override val uiProvider = CalendarEventReminderModuleUIProvider()
 
     override val metadata = ActionMetadata(
         name = "查找日历日程",
@@ -151,8 +283,9 @@ class CalendarEventReminderModule : BaseModule() {
         directToolDescription = "Read today's calendar events and find entries containing a keyword.",
         workflowStepDescription = "Read today's calendar events, filter by a keyword, remove the first keyword occurrence from reminder text, and return all matches.",
         inputHints = mapOf(
-            "keyword" to "Keyword to search in event titles, such as 下班后.",
-            "includeDescription" to "Also search event descriptions when true."
+            "keyword" to "Keyword or newline-separated keywords to search in event titles, such as 下班后.",
+            "includeDescription" to "Also search event descriptions when true.",
+            "reminderTemplate" to "Optional reminder text prefix template. Supports {count}, {search}, {search[0]}, and {matched}."
         ),
         requiredInputIds = setOf("keyword")
     )
@@ -171,6 +304,18 @@ class CalendarEventReminderModule : BaseModule() {
             nameStringRes = R.string.param_vflow_system_find_calendar_events_keyword_name
         ),
         InputDefinition(
+            id = "reminderTemplate",
+            name = "提醒文本模板",
+            staticType = ParameterType.STRING,
+            defaultValue = "",
+            acceptsMagicVariable = true,
+            acceptsNamedVariable = true,
+            supportsRichText = true,
+            isFolded = true,
+            nameStringRes = R.string.param_vflow_system_find_calendar_events_reminder_template_name,
+            hintStringRes = R.string.hint_vflow_system_find_calendar_events_reminder_template
+        ),
+        InputDefinition(
             id = "includeDescription",
             name = "同时搜索描述",
             staticType = ParameterType.BOOLEAN,
@@ -184,6 +329,7 @@ class CalendarEventReminderModule : BaseModule() {
     override fun getOutputs(step: ActionStep?): List<OutputDefinition> = listOf(
         OutputDefinition("found", "是否找到", VTypeRegistry.BOOLEAN.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_found_name),
         OutputDefinition("matched_count", "命中数量", VTypeRegistry.NUMBER.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_matched_count_name),
+        OutputDefinition("search_terms", "搜索字符串列表", VTypeRegistry.LIST.id, listElementType = VTypeRegistry.STRING.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_search_terms_name),
         OutputDefinition("events", "今日日程列表", VTypeRegistry.LIST.id, listElementType = VTypeRegistry.DICTIONARY.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_events_name),
         OutputDefinition("matched_events", "命中日程列表", VTypeRegistry.LIST.id, listElementType = VTypeRegistry.DICTIONARY.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_matched_events_name),
         OutputDefinition("matched_text", "提醒文本", VTypeRegistry.STRING.id, nameStringRes = R.string.output_vflow_system_find_calendar_events_matched_text_name),
@@ -206,8 +352,13 @@ class CalendarEventReminderModule : BaseModule() {
         context: ExecutionContext,
         onProgress: suspend (ProgressUpdate) -> Unit
     ): ExecutionResult {
-        val keyword = VariableResolver.resolve(context.getVariableAsString("keyword", "下班后"), context).trim()
-        if (keyword.isEmpty()) {
+        val rawKeywordValue = context.getVariable("keyword")
+        val resolvedKeywordValue = when (rawKeywordValue) {
+            is VList -> VList(rawKeywordValue.raw.map { VString(VariableResolver.resolve(it.asString(), context)) })
+            else -> VString(VariableResolver.resolve(context.getVariableAsString("keyword", "下班后"), context))
+        }
+        val searchTerms = CalendarEventReminderSupport.parseSearchTerms(resolvedKeywordValue)
+        if (searchTerms.isEmpty()) {
             return ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_system_find_calendar_events_keyword_empty),
                 appContext.getString(R.string.error_vflow_system_find_calendar_events_keyword_empty_desc)
@@ -215,6 +366,10 @@ class CalendarEventReminderModule : BaseModule() {
         }
 
         val includeDescription = context.getVariableAsBoolean("includeDescription") ?: false
+        val reminderTemplate = VariableResolver.resolve(
+            context.getVariableAsString("reminderTemplate", ""),
+            context
+        )
         onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_system_find_calendar_events_scanning)))
 
         val events = try {
@@ -225,7 +380,17 @@ class CalendarEventReminderModule : BaseModule() {
                 appContext.getString(R.string.error_vflow_system_find_calendar_events_permission_denied_desc)
             )
         }
-        val match = CalendarEventReminderSupport.matchEvents(events, keyword, includeDescription)
+        val match = CalendarEventReminderSupport.matchEvents(
+            events = events,
+            searchTerms = searchTerms,
+            includeDescription = includeDescription,
+            reminderTemplate = reminderTemplate
+        ).getOrElse { error ->
+            return ExecutionResult.Failure(
+                appContext.getString(R.string.error_vflow_system_find_calendar_events_template_invalid),
+                error.message ?: appContext.getString(R.string.error_vflow_system_find_calendar_events_template_invalid_desc)
+            )
+        }
 
         onProgress(
             ProgressUpdate(
@@ -240,9 +405,15 @@ class CalendarEventReminderModule : BaseModule() {
             mapOf(
                 "found" to VBoolean(match.found),
                 "matched_count" to VNumber(match.matchedEvents.size.toDouble()),
+                "search_terms" to VList(match.searchTerms.map { VString(it) }),
                 "events" to VList(events.map { eventToDictionary(it) }),
                 "matched_events" to VList(match.matchedEvents.mapIndexed { index, event ->
-                    eventToDictionary(event, match.cleanedTitles.getOrNull(index).orEmpty())
+                    eventToDictionary(
+                        event = event,
+                        cleanedTitle = match.cleanedTitles.getOrNull(index).orEmpty(),
+                        matchedSearch = match.matchedSearchTerms.getOrNull(index),
+                        matchedSearchIndex = match.matchedSearchIndices.getOrNull(index)
+                    )
                 }),
                 "matched_text" to VString(match.matchedText),
                 "matched_raw_text" to VString(match.rawText)
@@ -319,7 +490,12 @@ class CalendarEventReminderModule : BaseModule() {
         return start.timeInMillis to end.timeInMillis
     }
 
-    private fun eventToDictionary(event: CalendarEventRecord, cleanedTitle: String? = null): VDictionary {
+    private fun eventToDictionary(
+        event: CalendarEventRecord,
+        cleanedTitle: String? = null,
+        matchedSearch: String? = null,
+        matchedSearchIndex: Int? = null
+    ): VDictionary {
         val values = linkedMapOf<String, VObject>(
             "event_id" to VNumber(event.eventId.toDouble()),
             "title" to VString(event.title),
@@ -331,6 +507,12 @@ class CalendarEventReminderModule : BaseModule() {
         )
         if (cleanedTitle != null) {
             values["cleaned_title"] = VString(cleanedTitle)
+        }
+        if (matchedSearch != null) {
+            values["matched_search"] = VString(matchedSearch)
+        }
+        if (matchedSearchIndex != null) {
+            values["matched_search_index"] = VNumber(matchedSearchIndex.toDouble())
         }
         return VDictionary(values)
     }
