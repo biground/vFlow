@@ -3393,7 +3393,8 @@
     <string name="module_vflow_system_find_calendar_events_desc">Read today\'s calendar events and find reminder items by keyword.</string>
     <string name="param_vflow_system_find_calendar_events_keyword_name">Keyword</string>
     <string name="param_vflow_system_find_calendar_events_reminder_template_name">Reminder Text Template</string>
-    <string name="param_vflow_system_find_calendar_events_include_description_name">Also search description</string>
+    <string name="param_vflow_system_find_calendar_events_include_description_name">Match event descriptions</string>
+    <string name="action_vflow_system_find_calendar_events_add_search_term">Add another keyword</string>
     <string name="hint_vflow_system_find_calendar_events_reminder_template">Supports {count}, {search}, {search[0]}, {matched}</string>
     <string name="output_vflow_system_find_calendar_events_found_name">Found</string>
     <string name="output_vflow_system_find_calendar_events_matched_count_name">Match Count</string>

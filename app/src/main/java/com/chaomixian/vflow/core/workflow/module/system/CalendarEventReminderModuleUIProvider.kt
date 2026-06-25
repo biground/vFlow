@@ -7,6 +7,7 @@ import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -19,6 +20,7 @@ import com.chaomixian.vflow.core.module.InputDefinition
 import com.chaomixian.vflow.core.module.ModuleUIProvider
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.StandardControlFactory
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
@@ -66,17 +68,9 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
             onMagicVariableRequested = onMagicVariableRequested
         )
         root.addView(holder.keywordRow)
+        root.addView(createAddSearchTermButton(context, holder))
 
         val advancedSection = createAdvancedSection(context, holder)
-        holder.advancedContainer.addView(
-            StandardControlFactory.createParameterInputRow(
-                context = context,
-                inputDef = includeDescriptionInput,
-                currentValue = currentParameters["includeDescription"] ?: includeDescriptionInput.defaultValue,
-                allSteps = allSteps,
-                onMagicVariableRequested = onMagicVariableRequested
-            ).also { holder.includeDescriptionRow = it }
-        )
         holder.advancedContainer.addView(
             StandardControlFactory.createParameterInputRow(
                 context = context,
@@ -85,6 +79,15 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
                 allSteps = allSteps,
                 onMagicVariableRequested = onMagicVariableRequested
             ).also { holder.reminderTemplateRow = it }
+        )
+        holder.advancedContainer.addView(
+            StandardControlFactory.createParameterInputRow(
+                context = context,
+                inputDef = includeDescriptionInput,
+                currentValue = currentParameters["includeDescription"] ?: includeDescriptionInput.defaultValue,
+                allSteps = allSteps,
+                onMagicVariableRequested = onMagicVariableRequested
+            ).also { holder.includeDescriptionRow = it }
         )
         holder.advancedContainer.addView(createTemplateHelp(context, holder))
         root.addView(advancedSection)
@@ -97,6 +100,44 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         bindPreviewUpdates(holder)
         updatePreview(holder)
         return holder
+    }
+
+    private fun createAddSearchTermButton(context: Context, holder: ViewHolder): View {
+        val density = context.resources.displayMetrics.density
+        return MaterialButton(
+            context,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = context.getString(R.string.action_vflow_system_find_calendar_events_add_search_term)
+            setIconResource(R.drawable.rounded_add_24)
+            iconPadding = (8 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = (16 * density).toInt()
+                marginEnd = (16 * density).toInt()
+                bottomMargin = (8 * density).toInt()
+            }
+            setOnClickListener {
+                appendSearchTermLine(context, holder)
+            }
+        }
+    }
+
+    private fun appendSearchTermLine(context: Context, holder: ViewHolder) {
+        val input = findTextInputs(holder.keywordRow).firstOrNull() ?: return
+        val editable = input.text ?: return
+        val currentText = editable.toString()
+        if (currentText.isNotEmpty() && !currentText.endsWith('\n')) {
+            editable.append('\n')
+        }
+        input.requestFocus()
+        input.setSelection(input.text?.length ?: 0)
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        updatePreview(holder)
     }
 
     private fun createRoot(context: Context): LinearLayout {

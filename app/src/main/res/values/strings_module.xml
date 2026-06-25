@@ -3411,7 +3411,8 @@
     <string name="module_vflow_system_find_calendar_events_desc">读取今日日历日程，并按关键词查找提醒事项。</string>
     <string name="param_vflow_system_find_calendar_events_keyword_name">关键词</string>
     <string name="param_vflow_system_find_calendar_events_reminder_template_name">提醒文本模板</string>
-    <string name="param_vflow_system_find_calendar_events_include_description_name">同时搜索描述</string>
+    <string name="param_vflow_system_find_calendar_events_include_description_name">匹配日程描述</string>
+    <string name="action_vflow_system_find_calendar_events_add_search_term">添加另一条关键词</string>
     <string name="hint_vflow_system_find_calendar_events_reminder_template">可使用 {count}、{search}、{search[0]}、{matched}</string>
     <string name="output_vflow_system_find_calendar_events_found_name">是否找到</string>
     <string name="output_vflow_system_find_calendar_events_matched_count_name">命中数量</string>
