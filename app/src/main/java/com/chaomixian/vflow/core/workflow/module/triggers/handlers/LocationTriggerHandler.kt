@@ -33,9 +33,10 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     private var currentStrategy: LocationTriggerSchedulePolicy.ProviderStrategy =
         LocationTriggerSchedulePolicy.ProviderStrategy.PASSIVE
 
-    // 位置去重和防抖
-    private var lastProcessedLocation: Location? = null
-    private var lastProcessTime: Long = 0
+    private val updateDedupe = LocationTriggerUpdateDedupe(
+        minIntervalMillis = MIN_UPDATE_INTERVAL,
+        minDistanceMeters = MIN_LOCATION_CHANGE.toDouble()
+    )
     private var lastStrategySwitchTime: Long = 0
 
     companion object {
@@ -162,59 +163,55 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
      */
     private fun handleLocationUpdate(context: Context, location: Location) {
         val currentTime = System.currentTimeMillis()
+        val snapshot = location.toTriggerSnapshot()
+        val updateDecision = updateDedupe.evaluate(snapshot, currentTime)
 
         logDebug("收到位置更新: ${formatLocation(location)}")
 
-        // 位置去重：如果位置变化很小且时间间隔很短，忽略
-        if (shouldIgnoreLocationUpdate(location, currentTime)) {
-            return
+        if (updateDecision.isFirstUpdate) {
+            logDebug("首次接收位置更新，不进行去重检查")
         }
 
-        logInfo("处理位置更新: ${formatLocation(location)}")
-
-        // 更新最后处理的位置和时间
-        lastProcessedLocation = location
-        lastProcessTime = currentTime
+        if (updateDecision.skipActiveProcessing) {
+            logSkippedActiveProcessing(updateDecision)
+        } else {
+            logInfo("处理位置更新: ${formatLocation(location)}")
+            updateDedupe.markProcessed(snapshot, currentTime)
+        }
 
         triggerScope.launch {
-            // 1. 计算距离所有围栏的最小距离
-            val minDistance = findMinimumDistanceToAnyFence(location)
-            logDebug("最近围栏边缘距离: ${formatMeters(minDistance)}")
+            if (!updateDecision.skipActiveProcessing) {
+                // 1. 计算距离所有围栏的最小距离
+                val minDistance = findMinimumDistanceToAnyFence(location)
+                logDebug("最近围栏边缘距离: ${formatMeters(minDistance)}")
 
-            // 2. 根据距离动态调整定位策略（带防抖）
-            adjustLocationStrategy(context, minDistance, currentTime)
+                // 2. 根据距离动态调整定位策略（带防抖）
+                adjustLocationStrategy(context, minDistance, currentTime)
+            }
 
-            // 3. 检查所有围栏的进入/离开事件
-            checkGeofenceEvents(context, location)
+            // 3. 检查所有围栏的进入/离开事件。即使主动定位处理被去重跳过，也要刷新围栏状态。
+            if (updateDecision.shouldCheckGeofences) {
+                checkGeofenceEvents(context, location)
+            }
         }
     }
 
-    /**
-     * 判断是否应该忽略此次位置更新（去重逻辑）
-     */
-    private fun shouldIgnoreLocationUpdate(location: Location, currentTime: Long): Boolean {
-        // 第一次接收位置，永远不忽略
-        if (lastProcessedLocation == null) {
-            logDebug("首次接收位置更新，不进行去重检查")
-            return false
+    private fun logSkippedActiveProcessing(decision: LocationTriggerUpdateDecision) {
+        when (decision.skipReason) {
+            LocationTriggerSkipReason.TOO_SOON -> {
+                logDebug(
+                    "跳过主动定位处理：时间间隔太短 " +
+                        "(${decision.elapsedMillis}ms < ${MIN_UPDATE_INTERVAL}ms)，仍检查围栏状态"
+                )
+            }
+            LocationTriggerSkipReason.TOO_CLOSE -> {
+                logDebug(
+                    "跳过主动定位处理：位置变化太小 " +
+                        "(${formatMeters(decision.distanceMeters ?: 0.0)} < ${MIN_LOCATION_CHANGE.toInt()}m)，仍检查围栏状态"
+                )
+            }
+            null -> logDebug("跳过主动定位处理，仍检查围栏状态")
         }
-
-        // 检查时间间隔
-        val timeSinceLastUpdate = currentTime - lastProcessTime
-        if (timeSinceLastUpdate < MIN_UPDATE_INTERVAL) {
-            logDebug("忽略位置更新：时间间隔太短 (${timeSinceLastUpdate}ms < ${MIN_UPDATE_INTERVAL}ms)")
-            return true
-        }
-
-        // 检查位置变化
-        val distance = lastProcessedLocation!!.distanceTo(location)
-        if (distance < MIN_LOCATION_CHANGE) {
-            logDebug("忽略位置更新：位置变化太小 (${formatMeters(distance.toDouble())} < ${MIN_LOCATION_CHANGE.toInt()}m)")
-            return true
-        }
-
-        logDebug("位置更新通过去重检查：时间间隔=${timeSinceLastUpdate}ms, 位置变化=${formatMeters(distance.toDouble())}")
-        return false
     }
 
     /**
@@ -452,6 +449,13 @@ class LocationTriggerHandler : ListeningTriggerHandler() {
     private fun formatMeters(value: Double): String {
         if (value == Double.MAX_VALUE) return "无可用围栏"
         return String.format(Locale.US, "%.1fm", value)
+    }
+
+    private fun Location.toTriggerSnapshot(): LocationTriggerSnapshot {
+        return LocationTriggerSnapshot(
+            latitude = latitude,
+            longitude = longitude
+        )
     }
 
     /**
