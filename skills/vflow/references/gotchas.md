@@ -17,3 +17,9 @@ Activation path: `rules/git-workflow.md` and `workflows/build-and-install.md`.
 vFlow builds are pinned to OpenJDK 17. Commands that rely on the ambient shell JDK may fail or behave differently.
 
 Activation path: `rules/android-build.md` and `workflows/build-and-install.md`.
+
+## **[startup]** Workflow Execution Can Start Outside MainActivity
+
+Workflows can execute from cold-start entry points such as alarms, shortcuts, tiles, sharing, API calls, and background services. Shared execution dependencies must be initialized in `Application` or guarded at the singleton boundary, not only in `MainActivity`; otherwise `lateinit` singletons can crash before workflow steps run.
+
+Activation path: `workflows/bug-fix.md` reads this file before crash fixes.

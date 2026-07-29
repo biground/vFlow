@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.WorkflowExecutor
+import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.workflow.model.Workflow
 
 /**
@@ -67,6 +68,15 @@ object ExecutionNotificationManager {
      * @param state 通知的当前状态 (Running, Completed, Cancelled)。
      */
     fun updateState(workflow: Workflow, state: ExecutionNotificationState) {
+        if (!::appContext.isInitialized || !::notificationManager.isInitialized) {
+            DebugLogger.w(
+                "ExecutionNotificationManager",
+                "notification-update-skipped workflowId=${workflow.id} " +
+                    "state=${state.javaClass.simpleName} reason=manager-not-initialized"
+            )
+            return
+        }
+
         val prefs = appContext.getSharedPreferences("vFlowPrefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("progressNotificationEnabled", true)) {
             return
@@ -186,6 +196,14 @@ object ExecutionNotificationManager {
      * 移除通知。
      */
     fun cancelNotification() {
+        if (!::notificationManager.isInitialized) {
+            DebugLogger.w(
+                "ExecutionNotificationManager",
+                "notification-cancel-skipped reason=manager-not-initialized"
+            )
+            return
+        }
+
         notificationManager.cancel(NOTIFICATION_ID)
     }
 }
