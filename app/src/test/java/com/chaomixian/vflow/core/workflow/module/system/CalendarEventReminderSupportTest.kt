@@ -12,6 +12,14 @@ import java.util.TimeZone
 
 class CalendarEventReminderSupportTest {
     @Test
+    fun `calendar module defaults strict today filtering to enabled`() {
+        val input = CalendarEventReminderModule().getInputs()
+            .single { it.id == "onlyTodayEvents" }
+
+        assertEquals(true, input.defaultValue)
+    }
+
+    @Test
     fun `matchEvents returns all keyword matches with cleaned reminder text`() {
         val events = listOf(
             CalendarEventRecord(title = "上午例会", description = "", startMillis = 1000L, endMillis = 2000L),

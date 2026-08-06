@@ -288,6 +288,7 @@ object CalendarEventReminderSupport {
 class CalendarEventReminderModule : BaseModule() {
     private companion object {
         const val TAG = "CalendarEventReminder"
+        const val DEFAULT_ONLY_TODAY_EVENTS = true
     }
 
     override val id = "vflow.system.find_calendar_events"
@@ -354,7 +355,7 @@ class CalendarEventReminderModule : BaseModule() {
             id = "onlyTodayEvents",
             name = "仅查找今天开始的日程",
             staticType = ParameterType.BOOLEAN,
-            defaultValue = false,
+            defaultValue = DEFAULT_ONLY_TODAY_EVENTS,
             inputStyle = InputStyle.SWITCH,
             isFolded = true,
             nameStringRes = R.string.param_vflow_system_find_calendar_events_only_today_name
@@ -401,7 +402,8 @@ class CalendarEventReminderModule : BaseModule() {
         }
 
         val includeDescription = context.getVariableAsBoolean("includeDescription") ?: false
-        val onlyTodayEvents = context.getVariableAsBoolean("onlyTodayEvents") ?: false
+        val onlyTodayEvents = context.getVariableAsBoolean("onlyTodayEvents")
+            ?: DEFAULT_ONLY_TODAY_EVENTS
         val reminderTemplate = VariableResolver.resolve(
             context.getVariableAsString("reminderTemplate", ""),
             context
