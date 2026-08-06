@@ -29,6 +29,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
     private class ViewHolder(view: View) : CustomEditorViewHolder(view) {
         lateinit var keywordRow: View
         lateinit var includeDescriptionRow: View
+        lateinit var onlyTodayEventsRow: View
         lateinit var reminderTemplateRow: View
         lateinit var advancedContainer: LinearLayout
         lateinit var expandArrow: ImageView
@@ -39,6 +40,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
     override fun getHandledInputIds(): Set<String> = setOf(
         "keyword",
         "includeDescription",
+        "onlyTodayEvents",
         "reminderTemplate"
     )
 
@@ -57,6 +59,7 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
         holder.inputs = inputs
         val keywordInput = inputs.getValue("keyword")
         val includeDescriptionInput = inputs.getValue("includeDescription")
+        val onlyTodayEventsInput = inputs.getValue("onlyTodayEvents")
         val reminderTemplateInput = inputs.getValue("reminderTemplate")
 
         val root = holder.view as LinearLayout
@@ -89,10 +92,20 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
                 onMagicVariableRequested = onMagicVariableRequested
             ).also { holder.includeDescriptionRow = it }
         )
+        holder.advancedContainer.addView(
+            StandardControlFactory.createParameterInputRow(
+                context = context,
+                inputDef = onlyTodayEventsInput,
+                currentValue = currentParameters["onlyTodayEvents"] ?: onlyTodayEventsInput.defaultValue,
+                allSteps = allSteps,
+                onMagicVariableRequested = onMagicVariableRequested
+            ).also { holder.onlyTodayEventsRow = it }
+        )
         holder.advancedContainer.addView(createTemplateHelp(context, holder))
         root.addView(advancedSection)
 
         val shouldExpand = (currentParameters["includeDescription"] as? Boolean == true) ||
+            (currentParameters["onlyTodayEvents"] as? Boolean == true) ||
             ((currentParameters["reminderTemplate"] as? String)?.isNotBlank() == true)
         holder.advancedContainer.isVisible = shouldExpand
         holder.expandArrow.rotation = if (shouldExpand) 180f else 0f
@@ -291,6 +304,10 @@ class CalendarEventReminderModuleUIProvider : ModuleUIProvider {
             "includeDescription" to StandardControlFactory.readValueFromInputRow(
                 h.includeDescriptionRow,
                 h.inputs.getValue("includeDescription")
+            ),
+            "onlyTodayEvents" to StandardControlFactory.readValueFromInputRow(
+                h.onlyTodayEventsRow,
+                h.inputs.getValue("onlyTodayEvents")
             ),
             "reminderTemplate" to StandardControlFactory.readValueFromInputRow(
                 h.reminderTemplateRow,

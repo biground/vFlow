@@ -23,3 +23,9 @@ Activation path: `rules/android-build.md` and `workflows/build-and-install.md`.
 Workflows can execute from cold-start entry points such as alarms, shortcuts, tiles, sharing, API calls, and background services. Shared execution dependencies must be initialized in `Application` or guarded at the singleton boundary, not only in `MainActivity`; otherwise `lateinit` singletons can crash before workflow steps run.
 
 Activation path: `workflows/bug-fix.md` reads this file before crash fixes.
+
+## **[calendar]** All-Day Event Dates Use UTC Midnight
+
+Android calendar instances expose `BEGIN` and `END` as UTC milliseconds, and all-day events use UTC midnight boundaries. When checking whether an all-day event starts on the device's current date, compare the event's UTC calendar date with the target local date; comparing raw milliseconds with local midnight can include or exclude an adjacent day depending on the time zone.
+
+Activation path: `workflows/bug-fix.md` reads this file before calendar behavior fixes.

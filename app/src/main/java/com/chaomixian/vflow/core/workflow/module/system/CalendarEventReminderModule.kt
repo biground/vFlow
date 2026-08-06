@@ -6,6 +6,7 @@ import android.provider.CalendarContract
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.execution.VariableResolver
+import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.module.ActionMetadata
 import com.chaomixian.vflow.core.module.AiModuleRiskLevel
 import com.chaomixian.vflow.core.module.BaseModule
@@ -26,6 +27,9 @@ import com.chaomixian.vflow.core.types.basic.VString
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Calendar
 
 data class CalendarEventRecord(
@@ -69,18 +73,35 @@ object CalendarEventReminderSupport {
     fun filterEventsForRange(
         events: List<CalendarEventRecord>,
         startMillis: Long,
-        endMillisExclusive: Long
+        endMillisExclusive: Long,
+        onlyStartingToday: Boolean = true
     ): List<CalendarEventRecord> {
         if (endMillisExclusive <= startMillis) return emptyList()
+        val targetDate = if (onlyStartingToday) {
+            Instant.ofEpochMilli(startMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+        } else {
+            null
+        }
 
         return events
             .filter { event ->
-                val eventEndExclusive = if (event.endMillis > event.startMillis) {
-                    event.endMillis
+                if (onlyStartingToday) {
+                    if (event.allDay) {
+                        val eventDate = Instant.ofEpochMilli(event.startMillis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                        eventDate == targetDate
+                    } else {
+                        event.startMillis >= startMillis && event.startMillis < endMillisExclusive
+                    }
                 } else {
-                    event.startMillis + 1L
+                    val eventEndExclusive = if (event.endMillis > event.startMillis) {
+                        event.endMillis
+                    } else {
+                        event.startMillis + 1L
+                    }
+                    event.startMillis < endMillisExclusive && eventEndExclusive > startMillis
                 }
-                event.startMillis < endMillisExclusive && eventEndExclusive > startMillis
             }
             .sortedBy { it.startMillis }
     }
@@ -265,6 +286,10 @@ object CalendarEventReminderSupport {
 }
 
 class CalendarEventReminderModule : BaseModule() {
+    private companion object {
+        const val TAG = "CalendarEventReminder"
+    }
+
     override val id = "vflow.system.find_calendar_events"
     override val uiProvider = CalendarEventReminderModuleUIProvider()
 
@@ -285,7 +310,8 @@ class CalendarEventReminderModule : BaseModule() {
         inputHints = mapOf(
             "keyword" to "Keyword or newline-separated keywords to search in event titles, such as 下班后.",
             "includeDescription" to "Match event descriptions with the same keywords when true.",
-            "reminderTemplate" to "Optional reminder text prefix template. Supports {count}, {search}, {search[0]}, and {matched}."
+            "reminderTemplate" to "Optional reminder text prefix template. Supports {count}, {search}, {search[0]}, and {matched}.",
+            "onlyTodayEvents" to "Only include events whose start date is today when true."
         ),
         requiredInputIds = setOf("keyword")
     )
@@ -323,6 +349,15 @@ class CalendarEventReminderModule : BaseModule() {
             inputStyle = InputStyle.SWITCH,
             isFolded = true,
             nameStringRes = R.string.param_vflow_system_find_calendar_events_include_description_name
+        ),
+        InputDefinition(
+            id = "onlyTodayEvents",
+            name = "仅查找今天开始的日程",
+            staticType = ParameterType.BOOLEAN,
+            defaultValue = false,
+            inputStyle = InputStyle.SWITCH,
+            isFolded = true,
+            nameStringRes = R.string.param_vflow_system_find_calendar_events_only_today_name
         )
     )
 
@@ -366,15 +401,25 @@ class CalendarEventReminderModule : BaseModule() {
         }
 
         val includeDescription = context.getVariableAsBoolean("includeDescription") ?: false
+        val onlyTodayEvents = context.getVariableAsBoolean("onlyTodayEvents") ?: false
         val reminderTemplate = VariableResolver.resolve(
             context.getVariableAsString("reminderTemplate", ""),
             context
         )
         onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_system_find_calendar_events_scanning)))
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "calendar-query-start stepIndex=${context.currentStepIndex} onlyTodayEvents=$onlyTodayEvents " +
+                "searchTermCount=${searchTerms.size}"
+        )
 
         val events = try {
-            queryTodayEvents()
+            queryTodayEvents(onlyTodayEvents)
         } catch (e: SecurityException) {
+            DebugLogger.workflowDiagnostic(
+                TAG,
+                "calendar-query-blocked stepIndex=${context.currentStepIndex} reason=permission-denied"
+            )
             return ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_system_find_calendar_events_permission_denied),
                 appContext.getString(R.string.error_vflow_system_find_calendar_events_permission_denied_desc)
@@ -391,6 +436,11 @@ class CalendarEventReminderModule : BaseModule() {
                 error.message ?: appContext.getString(R.string.error_vflow_system_find_calendar_events_template_invalid_desc)
             )
         }
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "calendar-query-finished stepIndex=${context.currentStepIndex} onlyTodayEvents=$onlyTodayEvents " +
+                "eventCount=${events.size} matchedCount=${match.matchedEvents.size}"
+        )
 
         onProgress(
             ProgressUpdate(
@@ -421,7 +471,7 @@ class CalendarEventReminderModule : BaseModule() {
         )
     }
 
-    private fun queryTodayEvents(): List<CalendarEventRecord> {
+    private fun queryTodayEvents(onlyStartingToday: Boolean): List<CalendarEventRecord> {
         val (startMillis, endMillisExclusive) = todayRangeMillis()
         val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(uriBuilder, startMillis)
@@ -470,11 +520,18 @@ class CalendarEventReminderModule : BaseModule() {
             }
         }
 
-        return CalendarEventReminderSupport.filterEventsForRange(
+        val filteredEvents = CalendarEventReminderSupport.filterEventsForRange(
             events = events,
             startMillis = startMillis,
-            endMillisExclusive = endMillisExclusive
+            endMillisExclusive = endMillisExclusive,
+            onlyStartingToday = onlyStartingToday
         )
+        DebugLogger.workflowDiagnostic(
+            TAG,
+            "calendar-query-filtered onlyStartingToday=$onlyStartingToday providerCount=${events.size} " +
+                "filteredCount=${filteredEvents.size} rangeStart=$startMillis rangeEndExclusive=$endMillisExclusive"
+        )
+        return filteredEvents
     }
 
     private fun todayRangeMillis(): Pair<Long, Long> {

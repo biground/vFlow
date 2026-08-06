@@ -5,6 +5,10 @@ import com.chaomixian.vflow.core.types.basic.VString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.TimeZone
 
 class CalendarEventReminderSupportTest {
     @Test
@@ -78,10 +82,67 @@ class CalendarEventReminderSupportTest {
         val filtered = CalendarEventReminderSupport.filterEventsForRange(
             events = listOf(twoDaysBefore, overlapsStart, today, tomorrow),
             startMillis = dayStart,
-            endMillisExclusive = dayEndExclusive
+            endMillisExclusive = dayEndExclusive,
+            onlyStartingToday = false
         )
 
         assertEquals(listOf(overlapsStart, today), filtered)
+    }
+
+    @Test
+    fun `filterEventsForRange only keeps events starting today in strict mode`() {
+        val dayStart = 1_000_000L
+        val dayEndExclusive = dayStart + 86_400_000L
+        val overlapsStart = CalendarEventRecord(
+            title = "昨天跨到今天",
+            description = "",
+            startMillis = dayStart - 3_600_000L,
+            endMillis = dayStart + 3_600_000L
+        )
+        val today = CalendarEventRecord(
+            title = "今天提醒",
+            description = "",
+            startMillis = dayStart + 10_000L,
+            endMillis = dayStart + 20_000L
+        )
+
+        val filtered = CalendarEventReminderSupport.filterEventsForRange(
+            events = listOf(overlapsStart, today),
+            startMillis = dayStart,
+            endMillisExclusive = dayEndExclusive
+        )
+
+        assertEquals(listOf(today), filtered)
+    }
+
+    @Test
+    fun `strict mode keeps an all-day event for the local date west of UTC`() {
+        val originalTimeZone = TimeZone.getDefault()
+        val zoneId = ZoneId.of("America/Los_Angeles")
+        TimeZone.setDefault(TimeZone.getTimeZone(zoneId))
+        try {
+            val targetDate = LocalDate.of(2026, 1, 15)
+            val dayStart = targetDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val dayEndExclusive = targetDate.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+            val allDayStart = targetDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val event = CalendarEventRecord(
+                title = "今天全天提醒",
+                description = "",
+                startMillis = allDayStart,
+                endMillis = targetDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+                allDay = true
+            )
+
+            val filtered = CalendarEventReminderSupport.filterEventsForRange(
+                events = listOf(event),
+                startMillis = dayStart,
+                endMillisExclusive = dayEndExclusive
+            )
+
+            assertEquals(listOf(event), filtered)
+        } finally {
+            TimeZone.setDefault(originalTimeZone)
+        }
     }
 
     @Test
