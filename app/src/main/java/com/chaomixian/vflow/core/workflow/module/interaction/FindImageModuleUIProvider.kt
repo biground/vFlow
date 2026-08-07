@@ -350,7 +350,7 @@ class FindImageModuleUIProvider : ModuleUIProvider {
                     encodeBitmapToBase64(bitmap)
                 }
             } catch (e: Exception) {
-                DebugLogger.e("FindImageModuleUIProvider", "编码图片失败", e)
+                DebugLogger.e("FindImageModuleUIProvider", "编码图片失败: error_type=${e.javaClass.simpleName}")
                 null
             }
         }
