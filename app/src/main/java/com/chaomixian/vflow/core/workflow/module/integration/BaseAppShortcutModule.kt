@@ -13,6 +13,15 @@ import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.permissions.Permission
 import com.chaomixian.vflow.services.ShellManager
 
+internal fun mapAppShortcutCommandResult(
+    result: ShellManager.ShellCommandResult,
+    failureTitle: String
+): ExecutionResult = if (result.success) {
+    ExecutionResult.Success(mapOf("result" to VString(result.output)))
+} else {
+    ExecutionResult.Failure(failureTitle, result.output)
+}
+
 abstract class BaseAppShortcutModule : BaseModule() {
     override fun getRequiredPermissions(step: ActionStep?): List<Permission> {
         return ShellManager.getRequiredPermissions(LogManager.applicationContext)
@@ -24,13 +33,16 @@ abstract class BaseAppShortcutModule : BaseModule() {
         onProgress: suspend (ProgressUpdate) -> Unit
     ): ExecutionResult {
         onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_shizuku_alipay_shortcuts_executing)))
-        val result = ShellManager.execShellCommand(context.applicationContext, command, ShellManager.ShellMode.AUTO)
+        val result = ShellManager.execShellCommandWithResult(
+            context.applicationContext,
+            command,
+            ShellManager.ShellMode.AUTO
+        )
 
-        return if (result.startsWith("Error:")) {
-            ExecutionResult.Failure(appContext.getString(R.string.error_vflow_shizuku_shell_command_failed), result)
-        } else {
-            ExecutionResult.Success(mapOf("result" to VString(result)))
-        }
+        return mapAppShortcutCommandResult(
+            result,
+            appContext.getString(R.string.error_vflow_shizuku_shell_command_failed)
+        )
     }
 
     override fun getOutputs(step: ActionStep?): List<OutputDefinition> = listOf(
