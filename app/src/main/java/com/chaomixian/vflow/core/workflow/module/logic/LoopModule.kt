@@ -17,13 +17,12 @@ import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 // 描述：定义循环 (Loop/EndLoop) 模块，实现重复执行逻辑。
 
 private fun parseLoopCountFromString(raw: String): Long? {
-    raw.toLongOrNull()?.let { return it }
-
-    val number = raw.toDoubleOrNull() ?: return null
-    if (!number.isFinite()) return null
-
-    val asLong = number.toLong()
-    return if (number == asLong.toDouble()) asLong else null
+    val number = raw.toBigDecimalOrNull() ?: return null
+    return try {
+        number.longValueExact()
+    } catch (_: ArithmeticException) {
+        null
+    }
 }
 
 // --- 循环模块常量定义 ---
@@ -99,7 +98,9 @@ class LoopModule : BaseBlockModule() {
             if (countAsLong == null) return ValidationResult(false, "无效的数字格式")
             if (countAsLong <= 0) return ValidationResult(false, "循环次数必须大于0")
         } else if (count is Number) { // 数字类型
-            if (count.toLong() <= 0) return ValidationResult(false, "循环次数必须大于0")
+            val countAsLong = parseLoopCountFromString(count.toString())
+            if (countAsLong == null) return ValidationResult(false, "无效的数字格式")
+            if (countAsLong <= 0) return ValidationResult(false, "循环次数必须大于0")
         }
         return ValidationResult(true)
     }
@@ -111,7 +112,7 @@ class LoopModule : BaseBlockModule() {
     ): ExecutionResult {
         val countVar = context.getVariable("count")
         val actualCount: Long? = when (countVar) {
-            is VNumber -> countVar.raw.toLong()
+            is VNumber -> parseLoopCountFromString(countVar.raw.toString())
             is VString -> parseLoopCountFromString(countVar.raw)
             is VNull -> null
             else -> null

@@ -384,7 +384,8 @@ class ElseModule : BaseModule() {
     override fun getSummary(context: Context, step: ActionStep): CharSequence = context.getString(R.string.summary_else)
 
     override suspend fun execute(context: ExecutionContext, onProgress: suspend (ProgressUpdate) -> Unit): ExecutionResult {
-        val ifStepId = findPreviousStepInSameBlock(context.allSteps, context.currentStepIndex, IF_START_ID)
+        val ifStartPosition = BlockNavigator.findBlockStartPosition(context.allSteps, context.currentStepIndex, IF_START_ID)
+        val ifStepId = context.allSteps.getOrNull(ifStartPosition)?.id
         // stepOutputs 现在包含 VObject (VBoolean)，使用 asBoolean() 方法
         val ifOutput = ifStepId?.let {
             val vObj = context.stepOutputs[it]?.get("result")
@@ -400,40 +401,6 @@ class ElseModule : BaseModule() {
         }
         onProgress(ProgressUpdate("进入否则块"))
         return ExecutionResult.Success()
-    }
-
-    private fun findPreviousStepInSameBlock(steps: List<ActionStep>, startPosition: Int, targetId: String): String? {
-        val pairingId = steps.getOrNull(startPosition)?.moduleId?.let { ModuleRegistry.getModule(it)?.blockBehavior?.pairingId } ?: return null
-
-        var nestingLevel = 0  // 嵌套层级计数器，用于处理 IF 内部的循环等嵌套结构
-
-        for (i in (startPosition - 1) downTo 0) {
-            val currentStep = steps[i]
-            val currentModule = ModuleRegistry.getModule(currentStep.moduleId) ?: continue
-            val behavior = currentModule.blockBehavior
-
-            if (behavior.pairingId == pairingId) {
-                // 处理同一配对ID的模块（IF/ELSE/ENDIF）
-                if (currentModule.id == targetId) {
-                    // 只有在当前层级（nestingLevel == 0）时才认为是找到目标
-                    if (nestingLevel == 0) return currentStep.id
-                }
-
-                // 更新嵌套层级
-                when (behavior.type) {
-                    BlockType.BLOCK_END -> nestingLevel++
-                    BlockType.BLOCK_START -> nestingLevel--
-                    else -> {}  // BLOCK_MIDDLE (ELSE) 不影响层级
-                }
-            } else if (behavior.type == BlockType.BLOCK_START) {
-                // 遇到其他类型的开始块（如 LOOP_START, WHILE_START 等），增加嵌套层级
-                nestingLevel++
-            } else if (behavior.type == BlockType.BLOCK_END) {
-                // 遇到其他类型的结束块（如 LOOP_END 等），减少嵌套层级
-                nestingLevel--
-            }
-        }
-        return null
     }
 }
 

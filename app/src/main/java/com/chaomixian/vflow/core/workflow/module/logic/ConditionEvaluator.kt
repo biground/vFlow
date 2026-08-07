@@ -176,12 +176,6 @@ object ConditionEvaluator {
             if (num1 != null && num2 != null) {
                 return num1 == num2
             }
-            // 如果有任一个是空字符串且无法转数字，回退到空值比较规则
-            if (str1.isEmpty() || str2.isEmpty()) {
-                val empty1 = str1.isEmpty() || input1 is VList || input1 is VDictionary
-                val empty2 = str2.isEmpty() || input2 is VList || input2 is VDictionary
-                return empty1 || empty2
-            }
         }
 
         // 尝试转为数字比较

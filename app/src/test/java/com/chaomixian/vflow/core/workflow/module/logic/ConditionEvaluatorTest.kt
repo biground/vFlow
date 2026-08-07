@@ -382,6 +382,24 @@ class ConditionEvaluatorTest {
     }
 
     @Test
+    fun `empty string does not equal non-empty text`() {
+        assertFalse(ConditionEvaluator.evaluateCondition("", OP_EQUALS, "hello", null))
+        assertFalse(ConditionEvaluator.evaluateCondition("hello", OP_EQUALS, "", null))
+    }
+
+    @Test
+    fun `empty string does not equal non-empty collections`() {
+        assertFalse(ConditionEvaluator.evaluateCondition("", OP_EQUALS, listOf("value"), null))
+        assertFalse(ConditionEvaluator.evaluateCondition(mapOf("key" to "value"), OP_EQUALS, "", null))
+    }
+
+    @Test
+    fun `empty values remain loosely equal`() {
+        assertTrue(ConditionEvaluator.evaluateCondition("", OP_EQUALS, emptyList<Any>(), null))
+        assertTrue(ConditionEvaluator.evaluateCondition(emptyMap<String, Any>(), OP_EQUALS, "", null))
+    }
+
+    @Test
     fun `number vs unparseable string`() {
         // "hello" == 0 在 PHP 8.0+ 返回 false（无法解析为数字的字符串转为 0 的规则已改变）
         // 但在弱类型模式下，我们遵循更简单的规则：无法转数字时回退到文本比较

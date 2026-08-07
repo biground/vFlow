@@ -34,39 +34,126 @@ import com.chaomixian.vflow.services.WorkflowExecutionWakeLockManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.TimeoutCancellationException
 import java.io.File
-import java.text.SimpleDateFormat
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import com.chaomixian.vflow.core.logging.DebugLogger as GlobalDebugLogger
 
+internal fun shouldReportExecutionFinished(
+    timedOut: Boolean,
+    coroutineCancelled: Boolean,
+    failureAlreadyReported: Boolean,
+    unhandledException: Boolean
+): Boolean = !timedOut && !coroutineCancelled && !failureAlreadyReported && !unhandledException
+
+internal fun discardLoopStateForBreak(loopStack: Stack<LoopState>, pairingId: String?) {
+    val loopState = loopStack.lastOrNull()
+    if (
+        pairingId == LOOP_PAIRING_ID && loopState is LoopState.CountLoopState ||
+        pairingId == FOREACH_PAIRING_ID && loopState is LoopState.ForEachLoopState
+    ) {
+        loopStack.pop()
+    }
+}
+
+internal class SubWorkflowExecutionException(
+    val failure: ExecutionResult.Failure
+) : Exception(failure.errorMessage)
+
+internal fun propagateSubWorkflowFailure(
+    failure: ExecutionResult.Failure,
+    propagateToCaller: Boolean
+) {
+    if (propagateToCaller) throw SubWorkflowExecutionException(failure)
+}
+
+internal fun createSubWorkflowContext(
+    workflow: Workflow,
+    parentContext: ExecutionContext
+): ExecutionContext = parentContext.copy(
+    allSteps = workflow.steps,
+    loopStack = Stack(),
+    workflowStack = Stack<String>().apply {
+        addAll(parentContext.workflowStack)
+        push(workflow.id)
+    }
+)
+
+internal fun createExecutionWorkDir(tempRoot: File, executionToken: UUID): File =
+    File(tempRoot, "exec_$executionToken")
+
+internal class ExecutionLogStore {
+    private val logs = ConcurrentHashMap<String, StringBuffer>()
+
+    fun start(executionInstanceId: String, initialContent: String) {
+        logs[executionInstanceId] = StringBuffer(initialContent)
+    }
+
+    fun append(executionInstanceId: String, entry: String) {
+        logs[executionInstanceId]?.append(entry)
+    }
+
+    fun snapshot(executionInstanceId: String): String = logs[executionInstanceId]?.toString().orEmpty()
+
+    fun remove(executionInstanceId: String) {
+        logs.remove(executionInstanceId)
+    }
+}
+
+internal fun CoroutineScope.launchRegistered(
+    register: (Job) -> Unit,
+    block: suspend CoroutineScope.() -> Unit
+): Job {
+    val job = launch(start = CoroutineStart.LAZY, block = block)
+    register(job)
+    job.start()
+    return job
+}
+
+internal class ActiveExecutionRegistry {
+    private val executions = ConcurrentHashMap<String, ConcurrentHashMap<String, Job>>()
+
+    fun isRunning(workflowId: String): Boolean = executions[workflowId]?.isNotEmpty() == true
+
+    fun jobs(workflowId: String): List<Job> = executions[workflowId]?.values?.toMutableList().orEmpty()
+
+    fun register(workflowId: String, instanceId: String, job: Job) {
+        executions.compute(workflowId) { _, existing ->
+            (existing ?: ConcurrentHashMap()).apply { put(instanceId, job) }
+        }
+    }
+
+    fun unregister(workflowId: String, instanceId: String) {
+        executions.computeIfPresent(workflowId) { _, existing ->
+            existing.remove(instanceId)
+            existing.takeIf { it.isNotEmpty() }
+        }
+    }
+}
+
 object WorkflowExecutor {
 
-    private data class ActiveExecution(
-        val instanceId: String,
-        val job: Job
-    )
-
     private val executorScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    // 使用 ConcurrentHashMap 来安全地跟踪正在运行的工作流及其对应的 Job
-    private val runningWorkflows = ConcurrentHashMap<String, MutableList<ActiveExecution>>()
+    private val runningExecutions = ActiveExecutionRegistry()
     // 用于标记工作流是否被 Stop 信号正常终止
     private val stoppedWorkflows = ConcurrentHashMap<String, Boolean>()
     // 用于标记某次执行是否已通过失败分支完成收尾，避免 finally 再次广播结束态
     private val failedExecutions = ConcurrentHashMap<String, Boolean>()
 
-    // 用于存储每个正在运行的工作流的详细日志
-    private val executionLogs = ConcurrentHashMap<String, StringBuilder>()
+    // 用于存储每个执行实例的详细日志
+    private val executionLogs = ExecutionLogStore()
 
-    // 用于在协程间传递当前 Root Workflow ID 的 ThreadLocal
-    private val currentRootWorkflowId = ThreadLocal<String>()
+    // 用于在协程间传递当前根执行实例 ID 的 ThreadLocal
+    private val currentExecutionInstanceId = ThreadLocal<String>()
 
     /**
      * 本地 DebugLogger 代理对象。
      * 它拦截所有的日志调用，转发给全局 Logger，同时记录到当前工作流的 executionLogs 中。
      */
     private object DebugLogger {
-        private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
+        private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT)
 
         fun d(tag: String, message: String, throwable: Throwable? = null) {
             GlobalDebugLogger.d(tag, message, throwable)
@@ -89,15 +176,17 @@ object WorkflowExecutor {
         }
 
         private fun appendToLog(level: String, tag: String, message: String, throwable: Throwable?) {
-            // 从 ThreadLocal 中获取当前上下文的工作流 ID
-            val workflowId = currentRootWorkflowId.get() ?: return
-            val sb = executionLogs[workflowId] ?: return
-
-            val time = dateFormat.format(Date())
-            sb.append("[$time] $level/$tag: $message\n")
-            if (throwable != null) {
-                sb.append(throwable.stackTraceToString()).append("\n")
+            val executionInstanceId = currentExecutionInstanceId.get() ?: return
+            val entry = buildString {
+                append("[")
+                append(LocalTime.now().format(timeFormatter))
+                append("] $level/$tag: $message\n")
+                if (throwable != null) {
+                    append(throwable.stackTraceToString())
+                    append("\n")
+                }
             }
+            executionLogs.append(executionInstanceId, entry)
         }
     }
 
@@ -107,7 +196,7 @@ object WorkflowExecutor {
      * @return 如果正在运行，则返回 true。
      */
     fun isRunning(workflowId: String): Boolean {
-        return runningWorkflows[workflowId]?.isNotEmpty() == true
+        return runningExecutions.isRunning(workflowId)
     }
 
     /**
@@ -115,8 +204,8 @@ object WorkflowExecutor {
      * @param workflowId 要停止的工作流的ID。
      */
     fun stopExecution(workflowId: String) {
-        runningWorkflows[workflowId]?.toList()?.forEach {
-            it.job.cancel() // 取消 Coroutine Job
+        runningExecutions.jobs(workflowId).forEach { job ->
+            job.cancel() // 取消 Coroutine Job
             // 这里无法直接使用本地 DebugLogger 记录到日志，因为不在协程上下文中
             GlobalDebugLogger.d("WorkflowExecutor", "工作流 '$workflowId' 已被用户手动停止。")
         }
@@ -128,6 +217,7 @@ object WorkflowExecutor {
      * @param context Android 上下文。
      * @param triggerData (可选) 触发器传入的外部数据。
      */
+    @Synchronized
     fun execute(
         workflow: Workflow,
         context: Context,
@@ -170,29 +260,29 @@ object WorkflowExecutor {
         }
         if (!isRunning(workflow.id)) {
             stoppedWorkflows.remove(workflow.id)
-            executionLogs.remove(workflow.id)
         }
 
-        val logBuffer = executionLogs.getOrPut(workflow.id) { StringBuilder() }
-        synchronized(logBuffer) {
-            if (logBuffer.isNotEmpty()) {
-                logBuffer.append("\n")
+        val executionToken = UUID.randomUUID()
+        val executionInstanceId = "${workflow.id}_$executionToken"
+        executionLogs.start(
+            executionInstanceId,
+            buildString {
+                append("--- 开始执行: ${workflow.name} ---\n")
+                append("ID: ${workflow.id}\n")
+                if (triggerData != null) append("触发数据: $triggerData\n")
             }
-            logBuffer.append("--- 开始执行: ${workflow.name} ---\n")
-            logBuffer.append("ID: ${workflow.id}\n")
-            if (triggerData != null) logBuffer.append("触发数据: $triggerData\n")
-        }
-
-        val executionInstanceId = "${workflow.id}_${UUID.randomUUID()}"
+        )
         GlobalDebugLogger.workflowDiagnostic(
             "WorkflowExecutor",
             "execute-instance-created workflowId=${workflow.id} workflow=${workflow.name} " +
                 "executionInstanceId=$executionInstanceId"
         )
-        val job = executorScope.launch {
-            // 将 workflow.id 注入到当前协程及其子协程的上下文中
-            // 这样，在此作用域内调用的所有本地 DebugLogger 方法都能通过 ThreadLocal 获取到 ID
-            withContext(currentRootWorkflowId.asContextElement(value = workflow.id)) {
+        executorScope.launchRegistered(
+            register = { job -> runningExecutions.register(workflow.id, executionInstanceId, job) }
+        ) {
+            // 将执行实例 ID 注入到当前协程及其子协程的上下文中
+            // 这样，在此作用域内调用的所有本地 DebugLogger 方法都能路由到同一根执行日志
+            withContext(currentExecutionInstanceId.asContextElement(value = executionInstanceId)) {
 
                 // 广播开始执行的状态，初始索引为-1表示准备阶段
                 ExecutionStateBus.postState(
@@ -212,10 +302,11 @@ object WorkflowExecutor {
                 WorkflowExecutionWakeLockManager.acquireIfEnabled(context.applicationContext, executionInstanceId)
 
                 // 创建本次执行的独立工作目录
-                val workDir = File(StorageManager.tempDir, "exec_$executionInstanceId")
+                val workDir = createExecutionWorkDir(StorageManager.tempDir, executionToken)
                 if (!workDir.exists()) workDir.mkdirs()
 
                 var isTimeout = false
+                var hadUnhandledException = false
 
                 try {
                     // 创建并注册执行期间所需的服务
@@ -288,7 +379,13 @@ object WorkflowExecutor {
                         )
                     }
 
-                    if (!isTimeout) {
+                    if (shouldReportExecutionFinished(
+                            timedOut = isTimeout,
+                            coroutineCancelled = false,
+                            failureAlreadyReported = failedExecutions[executionInstanceId] == true,
+                            unhandledException = false
+                        )
+                    ) {
                         ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Completed("执行完毕"))
                         GlobalDebugLogger.workflowDiagnostic(
                             "WorkflowExecutor",
@@ -308,6 +405,7 @@ object WorkflowExecutor {
                         ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Cancelled("已停止"))
                     }
                 } catch (e: Exception) {
+                    hadUnhandledException = true
                     DebugLogger.e("WorkflowExecutor", "主工作流 '${workflow.name}' 执行时发生未捕获的异常。", e)
                     GlobalDebugLogger.workflowDiagnostic(
                         "WorkflowExecutor",
@@ -339,36 +437,30 @@ object WorkflowExecutor {
                         // 如果协程不再活跃且不是因为“停止工作流”模块导致的，则视为手动取消
                         val wasCancelled = isCoroutineCancelled && !wasStopped
 
-                        val fullLog = executionLogs[workflow.id]?.toString() ?: ""
-                        val hasActiveExecutions = unregisterExecution(workflow.id, executionInstanceId)
+                        val fullLog = executionLogs.snapshot(executionInstanceId)
+                        runningExecutions.unregister(workflow.id, executionInstanceId)
                         stoppedWorkflows.remove(executionInstanceId)
-
-                        if (!hasActiveExecutions) {
-                            executionLogs.remove(workflow.id)
-                        }
+                        executionLogs.remove(executionInstanceId)
 
                         if (!wasFailureHandled) {
-                            if (isTimeout) {
-                                // 超时取消，广播 Cancelled 状态
-                                ExecutionStateBus.postState(
-                                    ExecutionState.Cancelled(
-                                        workflowId = workflow.id,
-                                        executionInstanceId = executionInstanceId,
-                                        detailedLog = fullLog
-                                    )
+                            if (shouldReportExecutionFinished(
+                                    timedOut = isTimeout,
+                                    coroutineCancelled = wasCancelled,
+                                    failureAlreadyReported = false,
+                                    unhandledException = hadUnhandledException
                                 )
-                            } else if (wasCancelled) {
+                            ) {
+                                // 正常结束或Stop信号都视为Finished
                                 ExecutionStateBus.postState(
-                                    ExecutionState.Cancelled(
+                                    ExecutionState.Finished(
                                         workflowId = workflow.id,
                                         executionInstanceId = executionInstanceId,
                                         detailedLog = fullLog
                                     )
                                 )
                             } else {
-                                // 正常结束或Stop信号都视为Finished
                                 ExecutionStateBus.postState(
-                                    ExecutionState.Finished(
+                                    ExecutionState.Cancelled(
                                         workflowId = workflow.id,
                                         executionInstanceId = executionInstanceId,
                                         detailedLog = fullLog
@@ -380,7 +472,8 @@ object WorkflowExecutor {
                                 "WorkflowExecutor",
                                 "execute-finished workflowId=${workflow.id} workflow=${workflow.name} " +
                                     "executionInstanceId=$executionInstanceId timeout=$isTimeout " +
-                                    "cancelled=$wasCancelled stopped=$wasStopped failureHandled=$wasFailureHandled"
+                                    "cancelled=$wasCancelled stopped=$wasStopped " +
+                                    "unhandledException=$hadUnhandledException"
                             )
                         }
                         // 延迟后取消通知，给用户时间查看最终状态
@@ -390,7 +483,6 @@ object WorkflowExecutor {
                 }
             }
         }
-        registerExecution(workflow.id, executionInstanceId, job)
         return executionInstanceId
     }
 
@@ -404,19 +496,18 @@ object WorkflowExecutor {
         DebugLogger.d("WorkflowExecutor", "开始执行子工作流: ${workflow.name}")
 
         // 创建子工作流的上下文，继承大部分父上下文状态，但使用自己的步骤列表和调用栈
-        val subWorkflowContext = parentContext.copy(
-            allSteps = workflow.steps,
-            workflowStack = Stack<String>().apply {
-                addAll(parentContext.workflowStack)
-                push(workflow.id)
-            }
-            // 子工作流共享父工作流的 namedVariables，这样命名变量会自动传递
-        )
+        // 子工作流共享父工作流的 namedVariables，但循环状态必须与各自的步骤结构隔离。
+        val subWorkflowContext = createSubWorkflowContext(workflow, parentContext)
 
         seedTriggerOutputs(workflow, subWorkflowContext, workflow.manualTrigger()?.id)
 
         // 调用内部执行循环，获取返回值
-        val returnValue = executeWorkflowInternal(workflow, subWorkflowContext, workflow.id)
+        val returnValue = executeWorkflowInternal(
+            workflow,
+            subWorkflowContext,
+            workflow.id,
+            propagateFailureToCaller = true
+        )
 
         // 返回值 + 命名变量
         return SubWorkflowResult(
@@ -483,7 +574,8 @@ object WorkflowExecutor {
         initialContext: ExecutionContext,
         executionInstanceId: String,
         startStepIndex: Int = 0,
-        endStepIndexExclusive: Int? = null
+        endStepIndexExclusive: Int? = null,
+        propagateFailureToCaller: Boolean = false
     ): Any? {
         val stepOutputs = initialContext.stepOutputs.toMutableMap()
         val namedVariables = initialContext.namedVariables
@@ -698,6 +790,7 @@ object WorkflowExecutor {
                         pc++ // 继续下一步
                     } else {
                         // POLICY_STOP (默认) 或 重试耗尽
+                        propagateSubWorkflowFailure(result, propagateFailureToCaller)
                         ExecutionNotificationManager.updateState(workflow, ExecutionNotificationState.Cancelled("失败: ${result.errorMessage}"))
 
                         // 尝试获取 UI 服务并显示错误弹窗
@@ -722,14 +815,13 @@ object WorkflowExecutor {
                         }
 
                         // 获取完整日志并广播失败状态
-                        val fullLog = executionLogs[initialContext.workflowStack.first()]?.toString() ?: ""
+                        val fullLog = currentExecutionInstanceId.get()
+                            ?.let(executionLogs::snapshot)
+                            .orEmpty()
 
-                        val hasActiveExecutions = unregisterExecution(workflow.id, executionInstanceId)
+                        runningExecutions.unregister(workflow.id, executionInstanceId)
                         failedExecutions[executionInstanceId] = true
                         stoppedWorkflows.remove(executionInstanceId)
-                        if (!hasActiveExecutions) {
-                            executionLogs.remove(workflow.id)
-                        }
                         ExecutionStateBus.postState(
                             ExecutionState.Failure(
                                 workflowId = workflow.id,
@@ -772,6 +864,7 @@ object WorkflowExecutor {
                             val currentLoopPairingId = BlockNavigator.findCurrentLoopPairingId(workflow.steps, pc)
                             val endBlockPosition = BlockNavigator.findEndBlockPosition(workflow.steps, pc, currentLoopPairingId)
                             if (endBlockPosition != -1) {
+                                discardLoopStateForBreak(loopStack, currentLoopPairingId)
                                 pc = endBlockPosition + 1
                                 DebugLogger.d("WorkflowExecutor", "接收到Break信号，跳出循环 '$currentLoopPairingId' 到步骤 $pc")
                             } else {
@@ -857,24 +950,6 @@ object WorkflowExecutor {
             DebugLogger.w("WorkflowExecutor", "生成默认输出时出错: ${e.message}")
         }
         return outputs
-    }
-
-    private fun registerExecution(workflowId: String, instanceId: String, job: Job) {
-        runningWorkflows.compute(workflowId) { _, existing ->
-            val executions = existing ?: mutableListOf()
-            executions.add(ActiveExecution(instanceId, job))
-            executions
-        }
-    }
-
-    private fun unregisterExecution(workflowId: String, instanceId: String): Boolean {
-        var hasRemaining = false
-        runningWorkflows.computeIfPresent(workflowId) { _, existing ->
-            existing.removeAll { it.instanceId == instanceId }
-            hasRemaining = existing.isNotEmpty()
-            if (existing.isEmpty()) null else existing
-        }
-        return hasRemaining
     }
 
     private fun addReentryLog(workflow: Workflow, messageKey: LogMessageKey) {

@@ -4,6 +4,7 @@ package com.chaomixian.vflow.core.workflow.module.logic
 import android.content.Context
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
+import com.chaomixian.vflow.core.execution.SubWorkflowExecutionException
 import com.chaomixian.vflow.core.execution.VariableType
 import com.chaomixian.vflow.core.execution.WorkflowExecutor
 import com.chaomixian.vflow.core.module.*
@@ -114,10 +115,11 @@ class CallWorkflowModule : BaseModule() {
 
         onProgress(ProgressUpdate("正在调用: ${workflowToCall.name}"))
 
-        val subResult = WorkflowExecutor.executeSubWorkflow(
-            workflowToCall,
-            context
-        )
+        val subResult = try {
+            WorkflowExecutor.executeSubWorkflow(workflowToCall, context)
+        } catch (error: SubWorkflowExecutionException) {
+            return error.failure
+        }
 
         onProgress(ProgressUpdate("子工作流 '${workflowToCall.name}' 执行完毕。"))
 
