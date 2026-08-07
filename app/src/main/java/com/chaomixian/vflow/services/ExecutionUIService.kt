@@ -21,6 +21,8 @@ import com.chaomixian.vflow.ui.common.OverlayUIActivity
 import com.google.gson.Gson
 import kotlinx.coroutines.CompletableDeferred
 import java.io.Serializable
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -35,11 +37,27 @@ class ExecutionUIService(private val context: Context) {
 
     companion object {
         private const val TAG = "ExecutionUIService"
-        var inputCompletable: CompletableDeferred<Any?>? = null
+        internal const val EXTRA_REQUEST_ID = "execution_ui_request_id"
         private const val INTERACTIVE_CHANNEL_ID = "vflow_interactive_notifications"
         private const val INTERACTIVE_CHANNEL_NAME = "交互式请求"
         private const val QUICK_VIEW_TEXT_LIMIT = 50_000
         private val notificationIdCounter = AtomicInteger(1000)
+        private val pendingRequests = ConcurrentHashMap<String, CompletableDeferred<Any?>>()
+
+        internal fun registerPendingRequest(
+            requestId: String,
+            deferred: CompletableDeferred<Any?>
+        ) {
+            pendingRequests[requestId] = deferred
+            deferred.invokeOnCompletion {
+                pendingRequests.remove(requestId, deferred)
+            }
+        }
+
+        internal fun completePendingRequest(requestId: String?, result: Any?): Boolean {
+            val deferred = requestId?.let(pendingRequests::remove) ?: return false
+            return deferred.complete(result)
+        }
 
         internal fun limitQuickViewContentForIntent(
             content: String,
@@ -76,7 +94,10 @@ class ExecutionUIService(private val context: Context) {
      */
     private suspend fun startActivityAndAwaitResult(intent: Intent, title: String, content: String): CompletableDeferred<Any?> {
         val deferred = CompletableDeferred<Any?>()
-        inputCompletable = deferred
+        val requestId = UUID.randomUUID().toString()
+        registerPendingRequest(requestId, deferred)
+        intent.putExtra(EXTRA_REQUEST_ID, requestId)
+        DebugLogger.d(TAG, "注册交互请求: requestId=$requestId type=${intent.getStringExtra("request_type")}")
 
         // --- 尝试 1: 直接启动 (最适合前台场景) ---
         try {

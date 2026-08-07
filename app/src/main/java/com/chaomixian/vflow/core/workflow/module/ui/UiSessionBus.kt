@@ -43,6 +43,8 @@ data class UiCommand(
     val payload: Map<String, Any?>
 )
 
+internal fun rethrowUiSessionCancellation(error: CancellationException): Nothing = throw error
+
 /**
  * UI 会话总线
  *
@@ -96,7 +98,17 @@ object UiSessionBus {
     }
 
     fun notifyClosed(sessionId: String) {
-        activeSessions[sessionId] = false
+        activeSessions.replace(sessionId, false)
+    }
+
+    internal fun tryEmitEvent(event: UiEvent): Boolean =
+        sessionEventFlows[event.sessionId]?.tryEmit(event) == true
+
+    internal fun closeSession(sessionId: String, allComponentValues: Map<String, Any?>) {
+        tryEmitEvent(
+            UiEvent(sessionId, "system", "closed", null, allComponentValues)
+        )
+        notifyClosed(sessionId)
     }
 
     // UI -> Workflow: 发送事件到指定 session 的通道
@@ -139,13 +151,8 @@ object UiSessionBus {
                 android.util.Log.d("UiSessionBus", "接收到事件: ${event.elementId} - ${event.type} (session: $sessionId)")
                 return event
             } catch (e: CancellationException) {
-                // 协程被取消，检查 session 状态后决定是否继续等待
-                android.util.Log.d("UiSessionBus", "等待被取消，检查 session 状态: $sessionId")
-                if (isSessionClosed(sessionId)) {
-                    android.util.Log.d("UiSessionBus", "Session 已关闭，退出: $sessionId")
-                    return null
-                }
-                // Session 仍然活跃，重新进入循环等待
+                android.util.Log.d("UiSessionBus", "等待被取消: $sessionId")
+                rethrowUiSessionCancellation(e)
             } catch (e: Exception) {
                 // 其他异常，记录日志并返回 null
                 android.util.Log.e("UiSessionBus", "等待事件异常: ${e.message}", e)

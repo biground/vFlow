@@ -20,6 +20,62 @@ import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal data class ProcessOutput(
+    val stdout: String,
+    val stderr: String,
+    val exitCode: Int
+)
+
+internal suspend fun awaitProcessOutput(
+    process: Process,
+    streamReader: (java.io.InputStream) -> String = {
+        it.bufferedReader().use { reader -> reader.readText() }
+    }
+): ProcessOutput = coroutineScope {
+    val stdout = async(Dispatchers.IO) { streamReader(process.inputStream) }
+    val stderr = async(Dispatchers.IO) { streamReader(process.errorStream) }
+    val exitCode = withContext(Dispatchers.IO) { process.waitFor() }
+    ProcessOutput(stdout.await(), stderr.await(), exitCode)
+}
+
+internal suspend fun executeInteractiveShellCommand(
+    command: String,
+    processFactory: () -> Process
+): ShellManager.ShellCommandResult {
+    val process = processFactory()
+    val output = DataOutputStream(process.outputStream)
+    output.writeBytes("$command\n")
+    output.writeBytes("exit\n")
+    output.flush()
+
+    return awaitProcessOutput(process).let { result ->
+        val stdoutText = result.stdout
+        val stderrText = result.stderr
+        val exitCode = result.exitCode
+
+        if (exitCode == 0) {
+            ShellManager.ShellCommandResult(
+                output = stdoutText.trim().ifEmpty { "Success" },
+                exitCode = exitCode,
+                success = true
+            )
+        } else {
+            val error = stderrText.ifBlank { stdoutText.ifBlank { "Exit code $exitCode" } }
+            ShellManager.ShellCommandResult(
+                output = "Error: ${error.trim()}",
+                exitCode = exitCode,
+                success = false
+            )
+        }
+    }
+}
+
+internal fun legacyShellCommandOutput(result: ShellManager.ShellCommandResult): String = when {
+    result.success || result.output.startsWith("Error:") -> result.output
+    result.output.startsWith("Error ") -> "Error:${result.output.drop(5)}"
+    else -> "Error: ${result.output}"
+}
+
 /**
  * Shell 管理工具类 (原 ShizukuManager)。
  * 负责管理与 Shizuku 服务的连接，并提供核心的 Shell 命令执行功能。
@@ -220,7 +276,7 @@ object ShellManager {
         command: String,
         mode: ShellMode = ShellMode.AUTO
     ): String {
-        return execShellCommandWithResult(context, command, mode).output
+        return legacyShellCommandOutput(execShellCommandWithResult(context, command, mode))
     }
 
     suspend fun execShellCommandWithResult(
@@ -309,38 +365,9 @@ object ShellManager {
     /**
      * 内部 Root 执行逻辑
      */
-    private fun executeRootCommand(command: String): ShellCommandResult {
+    private suspend fun executeRootCommand(command: String): ShellCommandResult {
         return try {
-            val process = createRootShellProcess()
-            val os = DataOutputStream(process.outputStream)
-
-            // 写入命令和退出指令
-            os.writeBytes("$command\n")
-            os.writeBytes("exit\n")
-            os.flush()
-
-            // 读取输出
-            // use 块会自动关闭流
-            val stdout = process.inputStream.bufferedReader().use { it.readText() }
-            val stderr = process.errorStream.bufferedReader().use { it.readText() }
-
-            val exitCode = process.waitFor()
-
-            if (exitCode == 0) {
-                ShellCommandResult(
-                    output = if (stdout.isNotEmpty()) stdout.trim() else "Success",
-                    exitCode = exitCode,
-                    success = true
-                )
-            } else {
-                // 优先返回 stderr，如果没有则返回 stdout，最后返回错误码
-                val msg = if (stderr.isNotBlank()) stderr else if (stdout.isNotBlank()) stdout else "Exit code $exitCode"
-                ShellCommandResult(
-                    output = "Error: ${msg.trim()}",
-                    exitCode = exitCode,
-                    success = false
-                )
-            }
+            executeInteractiveShellCommand(command, ::createRootShellProcess)
         } catch (e: Exception) {
             DebugLogger.e(TAG, "Root execution failed", e)
             ShellCommandResult(

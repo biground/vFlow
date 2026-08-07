@@ -15,10 +15,15 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
+import androidx.core.animation.doOnCancel
 import androidx.core.animation.doOnEnd
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.ui.settings.ModuleConfigActivity
 import kotlin.math.max
+
+internal fun runIfAnimationCompleted(wasCancelled: Boolean, completion: () -> Unit) {
+    if (!wasCancelled) completion()
+}
 
 object ScreenOperationPointerOverlay {
     const val STYLE_STANDARD = "standard"
@@ -142,6 +147,7 @@ object ScreenOperationPointerOverlay {
         val distance = max(kotlin.math.abs(target.x - from.x), kotlin.math.abs(target.y - from.y))
         val actualDuration = duration.coerceAtLeast(if (distance == 0) 0L else 80L)
         moveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            var wasCancelled = false
             this.duration = actualDuration
             interpolator = moveInterpolator
             addUpdateListener { animator ->
@@ -150,10 +156,13 @@ object ScreenOperationPointerOverlay {
                 val y = start.y + (target.y - start.y) * t
                 view.setPointerPosition(x, y)
             }
+            doOnCancel { wasCancelled = true }
             doOnEnd {
-                currentPoint = Point(target)
-                view.setPointerPosition(target.x.toFloat(), target.y.toFloat())
-                onEnd()
+                runIfAnimationCompleted(wasCancelled) {
+                    currentPoint = Point(target)
+                    view.setPointerPosition(target.x.toFloat(), target.y.toFloat())
+                    onEnd()
+                }
             }
             start()
         }
@@ -248,6 +257,7 @@ object ScreenOperationPointerOverlay {
 
     private class PointerView(context: Context) : View(context) {
         private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val cursorBounds = android.graphics.RectF()
         private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0x669E9E9E
             style = Paint.Style.FILL
@@ -355,10 +365,11 @@ object ScreenOperationPointerOverlay {
 
             val left = pointerX - hotspotX
             val top = pointerY - hotspotY
+            cursorBounds.set(left, top, left + cursorSize, top + cursorSize)
             canvas.drawBitmap(
                 bitmap,
                 null,
-                android.graphics.RectF(left, top, left + cursorSize, top + cursorSize),
+                cursorBounds,
                 cursorPaint
             )
         }

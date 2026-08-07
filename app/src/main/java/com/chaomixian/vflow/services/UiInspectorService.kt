@@ -892,7 +892,7 @@ class UiInspectorService : Service() {
             currentDepth = next.depth
         }
 
-        DebugLogger.d("GKDSelector", "生成选择器: $result")
+        DebugLogger.d("GKDSelector", "生成选择器: length=${result.length}")
         return result
     }
 
@@ -965,12 +965,8 @@ class UiInspectorService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        try {
-            floatIconView?.removeCallbacks(inspectRunnable)
-            if (coordinateLabelView != null) windowManager.removeView(coordinateLabelView)
-            if (floatIconView != null) windowManager.removeView(floatIconView)
-            if (selectionFrameView != null) windowManager.removeView(selectionFrameView)
-        } catch (e: Exception) { }
+        floatIconView?.removeCallbacks(inspectRunnable)
+        cleanupViews()
         Toast.makeText(this, getString(R.string.ui_inspector_service_closed), Toast.LENGTH_SHORT).show()
     }
 }

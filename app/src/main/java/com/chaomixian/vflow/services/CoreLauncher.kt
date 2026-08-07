@@ -9,6 +9,14 @@ import com.chaomixian.vflow.permissions.PermissionManager
 import kotlinx.coroutines.delay
 import java.io.File
 
+internal fun buildSelfDeletingShellScript(command: String): String {
+    return """
+        #!/system/bin/sh
+        rm -f "${'$'}0"
+        $command
+    """.trimIndent()
+}
+
 /**
  * vFlow Core 启动器。
  *
@@ -335,15 +343,18 @@ object CoreLauncher {
             if (shellLauncher != null) {
                 // 创建临时 shell 脚本来正确处理参数
                 val tempScript = File(StorageManager.tempDir, "start_vflowcore_${System.currentTimeMillis()}.sh")
-                tempScript.writeText("""
-                    #!/system/bin/sh
-                    export CLASSPATH="$classpath"
-                    exec app_process /system/bin $CORE_CLASS --shell-launcher "${shellLauncher.absolutePath}" --app-package "$packageName" $transportArgs
-                """.trimIndent())
+                tempScript.writeText(
+                    buildSelfDeletingShellScript(
+                        """
+                            export CLASSPATH="$classpath"
+                            exec app_process /system/bin $CORE_CLASS --shell-launcher "${shellLauncher.absolutePath}" --app-package "$packageName" $transportArgs
+                        """.trimIndent()
+                    )
+                )
                 tempScript.setExecutable(true)
 
                 DebugLogger.d(TAG, "ROOT 模式：使用 vflow_shell_exec 降权，path: ${shellLauncher.absolutePath}")
-                "sh ${tempScript.absolutePath} > \"$logPath\" 2>&1 & rm -f ${tempScript.absolutePath}"
+                "sh ${shellQuote(tempScript.absolutePath)} > ${shellQuote(logPath)} 2>&1 &"
             } else {
                 DebugLogger.w(TAG, "ROOT 模式但 vflow_shell_exec 部署失败，回退到直接启动（可能有权限问题）")
                 "sh -c 'export CLASSPATH=\"$classpath\"; exec app_process /system/bin $CORE_CLASS --app-package \"$packageName\" $transportArgs' > \"$logPath\" 2>&1 &"
