@@ -35,6 +35,10 @@ class AdjustImageEditorViewHolder(
 ) : CustomEditorViewHolder(view) {
     private var updateJob: Job? = null
 
+    internal fun launchPreviewLoad(block: suspend CoroutineScope.() -> Unit) {
+        uiScope.launch(Dispatchers.IO, block = block)
+    }
+
     fun updatePreviewImage(context: Context, module: AdjustImageModule) {
         val original = originalBitmap ?: return
 
@@ -60,6 +64,10 @@ class AdjustImageEditorViewHolder(
 
     private fun readAllSliderValues(): Map<String, Float> {
         return sliders.mapValues { it.value.value }
+    }
+
+    override fun onDestroy() {
+        uiScope.cancel()
     }
 }
 
@@ -131,7 +139,7 @@ class AdjustImageModuleUIProvider : ModuleUIProvider {
         }
 
         // 异步加载预览图
-        CoroutineScope(Dispatchers.IO).launch {
+        holder.launchPreviewLoad {
             // 定义一个明确的预览图尺寸
             val previewWidth = 400
             val previewHeight = 400

@@ -21,6 +21,16 @@ import java.io.FileOutputStream
 import java.util.*
 import kotlin.math.*
 
+internal inline fun replaceOwnedBitmap(
+    current: Bitmap,
+    release: (Bitmap) -> Unit = { it.recycle() },
+    transform: (Bitmap) -> Bitmap
+): Bitmap {
+    val replacement = transform(current)
+    if (replacement !== current) release(current)
+    return replacement
+}
+
 /**
  * “调整图像”模块。
  * 对输入的图像进行一系列参数化的视觉调整。
@@ -133,13 +143,19 @@ class AdjustImageModule : BaseModule() {
 
             // 应用基于卷积的效果
             if (params[P_SHARPNESS] ?: 0f > 0f) {
-                mutableBitmap = applyConvolution(mutableBitmap, createSharpenKernel(params[P_SHARPNESS] ?: 0f))
+                mutableBitmap = replaceOwnedBitmap(mutableBitmap) {
+                    applyConvolution(it, createSharpenKernel(params[P_SHARPNESS] ?: 0f))
+                }
             }
             if (params[P_CLARITY] ?: 0f > 0f) {
-                mutableBitmap = applyClarity(mutableBitmap, params[P_CLARITY] ?: 0f)
+                mutableBitmap = replaceOwnedBitmap(mutableBitmap) {
+                    applyClarity(it, params[P_CLARITY] ?: 0f)
+                }
             }
             if (params[P_DENOISE] ?: 0f > 0f) {
-                mutableBitmap = applyDenoise(mutableBitmap, (params[P_DENOISE] ?: 0f).toInt())
+                mutableBitmap = replaceOwnedBitmap(mutableBitmap) {
+                    applyDenoise(it, (params[P_DENOISE] ?: 0f).toInt())
+                }
             }
             if (params[P_VIGNETTE] ?: 0f != 0f) {
                 mutableBitmap = applyVignette(mutableBitmap, params[P_VIGNETTE] ?: 0f)
@@ -149,7 +165,9 @@ class AdjustImageModule : BaseModule() {
             // 使用 context.workDir 存储结果
             val outputFile = File(context.workDir, "adjusted_${UUID.randomUUID()}.png")
             FileOutputStream(outputFile).use {
-                mutableBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                requireSuccessfulImageCompression(
+                    mutableBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                )
             }
             mutableBitmap.recycle()
 
@@ -157,6 +175,7 @@ class AdjustImageModule : BaseModule() {
             return ExecutionResult.Success(mapOf("image" to VImage(outputUri)))
 
         } catch (e: Exception) {
+            rethrowImageModuleCancellation(e)
             return ExecutionResult.Failure("图像处理异常", e.localizedMessage ?: "发生未知错误")
         }
     }
@@ -335,7 +354,7 @@ class AdjustImageModule : BaseModule() {
         val height = src.height
         val pixels = IntArray(width * height)
         src.getPixels(pixels, 0, width, 0, 0, width, height)
-        val newPixels = IntArray(pixels.size)
+        val newPixels = pixels.copyOf()
 
         val r = IntArray(9)
         val g = IntArray(9)
