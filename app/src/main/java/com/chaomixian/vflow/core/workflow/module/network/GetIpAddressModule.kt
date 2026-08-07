@@ -11,11 +11,18 @@ import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.VString
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
-import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.NetworkInterface
-import java.net.URL
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+internal suspend fun fetchExternalIpAddress(call: Call): String? {
+    val response = call.awaitResponseSnapshot()
+    return if (response.code == 200) response.body else null
+}
 
 /**
  * “获取IP地址”模块。
@@ -27,6 +34,11 @@ class GetIpAddressModule : BaseModule() {
         private const val TYPE_EXTERNAL = "external"
         private const val VERSION_IPV4 = "ipv4"
         private const val VERSION_IPV6 = "ipv6"
+
+        private val externalIpClient = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
     }
 
     override val id = "vflow.network.get_ip"
@@ -142,6 +154,7 @@ class GetIpAddressModule : BaseModule() {
                 )
             }
         } catch (e: Exception) {
+            rethrowNetworkCancellation(e)
             ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_network_get_ip_exception),
                 e.localizedMessage ?: "发生了未知网络错误"
@@ -173,22 +186,12 @@ class GetIpAddressModule : BaseModule() {
      * @param useIPv6 是否获取IPv6地址。
      * @return IP地址字符串，或 null。
      */
-    private fun getExternalIpAddress(useIPv6: Boolean): String? {
+    private suspend fun getExternalIpAddress(useIPv6: Boolean): String? {
         val apiUrl = if (useIPv6) "https://6.ipw.cn" else "https://4.ipw.cn"
-        val url = URL(apiUrl)
         val proxy = readConfiguredProxy(appContext)
-        val connection = (if (proxy != null) url.openConnection(proxy) else url.openConnection()) as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                return connection.inputStream.bufferedReader().use { it.readText() }
-            }
-        } finally {
-            connection.disconnect()
-        }
-        return null
+        val client = if (proxy == null) externalIpClient else externalIpClient.newBuilder().proxy(proxy).build()
+        val request = Request.Builder().url(apiUrl).get().build()
+        return fetchExternalIpAddress(client.newCall(request))
     }
 
     private fun getTypeDisplayName(type: String): String {

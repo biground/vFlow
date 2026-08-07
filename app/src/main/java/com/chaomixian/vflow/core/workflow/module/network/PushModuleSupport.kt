@@ -11,6 +11,7 @@ import com.chaomixian.vflow.ui.settings.ModuleConfigActivity
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -19,6 +20,18 @@ private const val MODULE_PROXY_INPUT_ID = "proxy"
 private const val MODULE_PROXY_MODE_INPUT_ID = "proxy_mode"
 private const val MODULE_PROXY_MODE_FOLLOW_GLOBAL = "follow_global"
 private const val MODULE_PROXY_MODE_MANUAL = "manual"
+
+internal fun summarizeNetworkEndpoint(url: HttpUrl): String {
+    return url.newBuilder()
+        .username("")
+        .password("")
+        .encodedPath("/")
+        .query(null)
+        .fragment(null)
+        .build()
+        .toString()
+        .removeSuffix("/")
+}
 
 internal fun applyProxyIfConfigured(
     builder: OkHttpClient.Builder,
@@ -118,12 +131,12 @@ internal fun resolveModuleProxyAddress(
     rawModeValue: String?,
     rawProxyValue: String?,
     context: ExecutionContext
-): String {
+): String? {
     val proxyAddress = rawProxyValue?.let { com.chaomixian.vflow.core.execution.VariableResolver.resolve(it, context) }
         ?.trim()
         .orEmpty()
     val proxyMode = rawModeValue?.trim().orEmpty()
-    return if (proxyMode == MODULE_PROXY_MODE_MANUAL) proxyAddress else ""
+    return if (proxyMode == MODULE_PROXY_MODE_MANUAL) proxyAddress else null
 }
 
 private sealed interface ProxyOverride {
@@ -133,12 +146,13 @@ private sealed interface ProxyOverride {
 }
 
 private fun resolveProxyOverride(moduleProxyAddress: String?, context: Context): ProxyOverride {
-    val normalizedModuleProxy = moduleProxyAddress?.trim().orEmpty()
-    if (normalizedModuleProxy.isNotEmpty()) {
+    if (moduleProxyAddress != null) {
+        val normalizedModuleProxy = moduleProxyAddress.trim()
         if (isDirectProxyOverride(normalizedModuleProxy)) {
             return ProxyOverride.UseDirect
         }
         parseProxy(normalizedModuleProxy)?.let { return ProxyOverride.UseProxy(it) }
+        throw IllegalArgumentException("手动代理地址无效")
     }
 
     val globalProxy = context.getSharedPreferences(ModuleConfigActivity.PREFS_NAME, Context.MODE_PRIVATE)

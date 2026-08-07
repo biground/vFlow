@@ -20,8 +20,12 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import com.google.gson.JsonParser
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.Adler32
+
+private const val FEISHU_MEDIA_SIZE_LIMIT_BYTES = 20 * 1024 * 1024
 
 internal data class FeishuMediaUploadResponse(
     val code: Int,
@@ -44,6 +48,29 @@ internal fun parseFeishuMediaUploadResponse(responseBody: String): FeishuMediaUp
         msg = msg,
         fileToken = fileToken
     )
+}
+
+internal fun readInputStreamWithinLimit(input: InputStream, maxBytes: Int): ByteArray? {
+    require(maxBytes >= 0)
+    val output = ByteArrayOutputStream(minOf(maxBytes, DEFAULT_BUFFER_SIZE))
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var remaining = maxBytes
+
+    while (remaining > 0) {
+        val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+        if (count == -1) return output.toByteArray()
+        if (count == 0) {
+            val byte = input.read()
+            if (byte == -1) return output.toByteArray()
+            output.write(byte)
+            remaining--
+        } else {
+            output.write(buffer, 0, count)
+            remaining -= count
+        }
+    }
+
+    return if (input.read() == -1) output.toByteArray() else null
 }
 
 /**
@@ -276,15 +303,16 @@ class FeishuMediaUploadModule : BaseModule() {
                 val inputStream = resolver.openInputStream(uri)
                     ?: return@withContext ExecutionResult.Failure("文件错误", "无法打开文件")
 
-                val fileBytes = inputStream.use { it.readBytes() }
-                val fileSize = fileBytes.size
-
-                if (fileSize > 20971520) {
+                val fileBytes = inputStream.use {
+                    readInputStreamWithinLimit(it, FEISHU_MEDIA_SIZE_LIMIT_BYTES)
+                }
+                if (fileBytes == null) {
                     return@withContext ExecutionResult.Failure(
                         "文件错误",
-                        "文件大小超过 20MB 限制 (当前: ${fileSize / 1024 / 1024}MB)"
+                        "文件大小超过 20MB 限制"
                     )
                 }
+                val fileSize = fileBytes.size
 
                 val checksum = Adler32().apply { update(fileBytes) }.value.toString()
 
@@ -323,8 +351,8 @@ class FeishuMediaUploadModule : BaseModule() {
                     .post(multipartBuilder.build())
                     .build()
 
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string() ?: ""
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
 
                 onProgress(ProgressUpdate("上传完成，正在解析响应..."))
 
@@ -362,6 +390,7 @@ class FeishuMediaUploadModule : BaseModule() {
                     e.message ?: "上传文件时发生网络错误"
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     "执行失败",
                     e.localizedMessage ?: "上传文件时发生未知错误"

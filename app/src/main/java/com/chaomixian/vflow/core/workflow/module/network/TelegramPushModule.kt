@@ -211,8 +211,8 @@ class TelegramPushModule : BaseModule() {
                     .url(requestUrl)
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string().orEmpty()
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
                 val parsed = parseTelegramPushResponse(responseBody)
 
                 if (!response.isSuccessful) {
@@ -276,6 +276,7 @@ class TelegramPushModule : BaseModule() {
                     e.message ?: appContext.getString(R.string.error_vflow_network_telegram_push_unknown_error)
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_telegram_push_execution_failed),
                     e.localizedMessage ?: appContext.getString(R.string.error_vflow_network_telegram_push_unknown_error)

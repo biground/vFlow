@@ -31,12 +31,15 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
+internal class MissingHttpFileBodyException : IllegalStateException()
+
 /**
  * HTTP 请求模块。
  * 允许用户发送 GET, POST 等网络请求，并处理响应。
  */
 class HttpRequestModule : BaseModule() {
     companion object {
+        private const val TAG = "HttpRequestModule"
         private const val BODY_TYPE_NONE = "none"
         private const val BODY_TYPE_JSON = "json"
         private const val BODY_TYPE_FORM = "form"
@@ -262,11 +265,11 @@ class HttpRequestModule : BaseModule() {
                 headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
                 requestBuilder.method(method, requestBody)
 
-                onProgress(ProgressUpdate(String.format(appContext.getString(R.string.msg_vflow_network_http_request_sending), method, finalUrl)))
-                val response = client.newCall(requestBuilder.build()).execute()
+                onProgress(ProgressUpdate(String.format(appContext.getString(R.string.msg_vflow_network_http_request_sending), method, summarizeNetworkEndpoint(finalUrl))))
+                val response = client.newCall(requestBuilder.build()).awaitResponseSnapshot()
 
                 val statusCode = response.code
-                val responseBody = response.body?.string() ?: ""
+                val responseBody = response.body.orEmpty()
                 val responseHeaders = response.headers.toMultimap().mapValues { it.value.joinToString(", ") }
 
                 onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_http_request_received, statusCode)))
@@ -278,12 +281,18 @@ class HttpRequestModule : BaseModule() {
                     "error" to VString("")
                 ))
 
+            } catch (_: MissingHttpFileBodyException) {
+                ExecutionResult.Failure(
+                    appContext.getString(R.string.error_vflow_network_http_request_param_error),
+                    appContext.getString(R.string.error_vflow_network_http_request_file_body_unavailable)
+                )
             } catch (e: IOException) {
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_http_request_network_error),
                     e.message ?: appContext.getString(R.string.error_vflow_network_http_request_unknown_network)
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_http_request_execution_failed),
                     e.localizedMessage ?: appContext.getString(R.string.error_vflow_network_http_request_unknown_error)
@@ -422,27 +431,27 @@ class HttpRequestModule : BaseModule() {
                 // bodyData 应该是原始文本，可能包含多个变量引用
                 val resolvedText = bodyData?.toString() ?: ""
 
-                android.util.Log.d("HttpRequestModule", "File upload - bodyData: $bodyData, resolvedText: '$resolvedText'")
+                DebugLogger.workflowDiagnostic(TAG, "file-upload-input length=${resolvedText.length}")
 
                 // 解析富文本中的所有图片变量引用
                 val images = extractImagesFromRichText(resolvedText, context)
 
-                android.util.Log.d("HttpRequestModule", "Images count: ${images.size}")
+                DebugLogger.workflowDiagnostic(TAG, "file-upload-images count=${images.size}")
 
                 if (images.isEmpty()) {
-                    android.util.Log.e("HttpRequestModule", "No images found, trying magicVariables")
+                    DebugLogger.workflowDiagnostic(TAG, "file-upload-rich-text-empty fallback=magic-variable")
                     // 没有找到图片，尝试直接作为单个 VImage 处理
                     val image = context.getVariableAsImage("body")
-                    android.util.Log.d("HttpRequestModule", "Magic variable image: $image")
+                    DebugLogger.workflowDiagnostic(TAG, "file-upload-magic-image present=${image != null}")
                     if (image != null) {
-                        createSingleFileUpload(context, image)
+                        createSingleFileUpload(context, image) ?: throw MissingHttpFileBodyException()
                     } else {
-                        android.util.Log.e("HttpRequestModule", "No image found at all, returning null")
-                        null
+                        DebugLogger.workflowDiagnostic(TAG, "file-upload-image-missing")
+                        throw MissingHttpFileBodyException()
                     }
                 } else {
                     // 多个图片，创建 multipart 请求
-                    createMultipleFilesUpload(context, images)
+                    createMultipleFilesUpload(context, images) ?: throw MissingHttpFileBodyException()
                 }
             }
             else -> null
@@ -458,24 +467,21 @@ class HttpRequestModule : BaseModule() {
         val images = mutableListOf<VImage>()
         val segments = TemplateParser(text).parse()
 
-        android.util.Log.d("HttpRequestModule", "extractImagesFromRichText: text='$text', segments count=${segments.size}")
+        DebugLogger.workflowDiagnostic(TAG, "file-upload-rich-text length=${text.length} segments=${segments.size}")
 
         for (segment in segments) {
             if (segment !is TemplateSegment.Variable) continue
 
-            android.util.Log.d("HttpRequestModule", "Found variable: ${segment.rawExpression}")
-
             val image = VariableResolver.resolveSingleVariableReference(segment.rawExpression, context) as? VImage
 
             if (image != null) {
-                android.util.Log.d("HttpRequestModule", "Added VImage: ${image.uriString}")
                 images.add(image)
             } else {
-                android.util.Log.w("HttpRequestModule", "Variable ${segment.rawExpression} is not an image or not found")
+                DebugLogger.workflowDiagnostic(TAG, "file-upload-variable-not-image")
             }
         }
 
-        android.util.Log.d("HttpRequestModule", "Total images extracted: ${images.size}")
+        DebugLogger.workflowDiagnostic(TAG, "file-upload-images-extracted count=${images.size}")
         return images
     }
 
@@ -507,7 +513,7 @@ class HttpRequestModule : BaseModule() {
                 )
                 .build()
         } catch (e: Exception) {
-            e.printStackTrace()
+            DebugLogger.workflowDiagnostic(TAG, "file-upload-single-failed type=${e.javaClass.simpleName}")
             null
         }
     }
@@ -542,13 +548,16 @@ class HttpRequestModule : BaseModule() {
                         bytes.toRequestBody(mimeType.toMediaTypeOrNull())
                     )
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    DebugLogger.workflowDiagnostic(
+                        TAG,
+                        "file-upload-item-failed index=$index type=${e.javaClass.simpleName}"
+                    )
                 }
             }
 
             multipartBuilder.build()
         } catch (e: Exception) {
-            e.printStackTrace()
+            DebugLogger.workflowDiagnostic(TAG, "file-upload-multiple-failed type=${e.javaClass.simpleName}")
             null
         }
     }

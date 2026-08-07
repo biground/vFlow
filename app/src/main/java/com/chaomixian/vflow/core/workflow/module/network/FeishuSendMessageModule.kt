@@ -287,8 +287,8 @@ class FeishuSendMessageModule : BaseModule() {
                     .build()
 
                 onProgress(ProgressUpdate("正在发送飞书消息..."))
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string().orEmpty()
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
                 val responseJson = JsonParser.parseString(responseBody).asJsonObject
 
                 val code = responseJson.get("code")?.asInt ?: -1
@@ -320,6 +320,7 @@ class FeishuSendMessageModule : BaseModule() {
             } catch (e: IOException) {
                 ExecutionResult.Failure("网络错误", e.message ?: "发送飞书消息时发生网络错误")
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure("执行失败", e.localizedMessage ?: "发送飞书消息时发生未知错误")
             }
         }
