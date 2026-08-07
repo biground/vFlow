@@ -6,8 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.media.ImageReader
-import android.os.Handler
-import android.os.HandlerThread
 import android.view.Display
 import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.services.ShellManager
@@ -31,8 +29,6 @@ object VirtualDisplayManager {
 
     private var currentSession: VirtualDisplaySession? = null
     private val mutex = Mutex()
-    private var backgroundHandler: Handler? = null
-    private var handlerThread: HandlerThread? = null
 
     /**
      * 启动一个无头虚拟屏幕会话。
@@ -45,17 +41,11 @@ object VirtualDisplayManager {
 
             DebugLogger.i(TAG, "正在创建 ImageReader Surface ($width x $height)...")
 
-            // 1. 初始化后台线程 (用于 ImageReader 回调)
-            if (handlerThread == null) {
-                handlerThread = HandlerThread("VirtualDisplayReader").apply { start() }
-                backgroundHandler = Handler(handlerThread!!.looper)
-            }
-
-            // 2. 创建 ImageReader
+            // 1. 创建 ImageReader
             // 使用 RGBA_8888，maxImages=2 即可
             val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
 
-            // 3. 通过 Shizuku 请求 Shell 创建 VirtualDisplay
+            // 2. 通过 Shizuku 请求 Shell 创建 VirtualDisplay
             val displayId = ShellManager.createVirtualDisplay(imageReader.surface, width, height, densityDpi)
 
             if (displayId > 0) {
@@ -106,11 +96,6 @@ object VirtualDisplayManager {
             }
         }
         currentSession = null
-
-        // 停止后台线程
-        handlerThread?.quitSafely()
-        handlerThread = null
-        backgroundHandler = null
     }
 
     /**

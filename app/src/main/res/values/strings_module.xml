@@ -1060,6 +1060,7 @@
     <string name="error_vflow_variable_random_min_gt_max">最小值不能大于最大值</string>
     <string name="error_vflow_variable_random_step_positive">步长必须大于 0</string>
     <string name="error_vflow_variable_random_param_error">参数错误</string>
+    <string name="error_vflow_variable_random_range_invalid">随机范围必须是可表示的有限数值</string>
     <string name="error_vflow_variable_random_charset_empty">字符集不能为空</string>
     <string name="error_vflow_variable_random_unknown_type">未知类型</string>
     <string name="error_vflow_variable_random_cannot_create">无法创建类型为 \'%s\' 的随机变量</string>
@@ -1364,6 +1365,7 @@
     <string name="error_vflow_network_http_request_url_parse_failed">无法解析URL: %s</string>
     <string name="error_vflow_network_http_request_network_error">网络错误</string>
     <string name="error_vflow_network_http_request_unknown_network">未知网络错误</string>
+    <string name="error_vflow_network_http_request_file_body_unavailable">无法读取要上传的图片</string>
     <string name="error_vflow_network_http_request_execution_failed">执行失败</string>
     <string name="error_vflow_network_http_request_unknown_error">发生未知错误</string>
     <string name="msg_vflow_network_http_request_sending" formatted="false">正在发送 %s 请求到 %s</string>

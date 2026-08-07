@@ -1,6 +1,10 @@
 package com.chaomixian.vflow.core.workflow.module.interaction
 
+import com.chaomixian.vflow.ui.overlay.AgentOverlayStoppedException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +64,38 @@ class AgentModuleTest {
         assertTrue(parsed.containsKey("result"))
         assertEquals(null, parsed["result"])
         assertEquals(false, parsed["success"])
+    }
+
+    @Test
+    fun `agent defaults target the selected provider`() {
+        val defaults = AgentModule().getInputs().associate { it.id to it.defaultValue }
+
+        assertEquals("bigmodel", defaults["provider"])
+        assertEquals("https://open.bigmodel.cn/api/paas/v4", defaults["base_url"])
+        assertEquals("glm-4.6v-flash", defaults["model"])
+    }
+
+    @Test
+    fun `agent cancellation is rethrown unchanged`() {
+        val cancellation = kotlinx.coroutines.CancellationException("stop")
+
+        val thrown = assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            rethrowAgentCancellation(cancellation)
+        }
+
+        assertSame(cancellation, thrown)
+    }
+
+    @Test
+    fun `ordinary agent exception is not rethrown`() {
+        rethrowAgentCancellation(IllegalStateException("tool failed"))
+    }
+
+    @Test
+    fun `overlay stop uses a non-coroutine signal`() {
+        val error: Exception = AgentOverlayStoppedException()
+
+        assertFalse(error is kotlinx.coroutines.CancellationException)
+        assertEquals("用户手动停止了任务", error.message)
     }
 }

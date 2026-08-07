@@ -1,6 +1,5 @@
 package com.chaomixian.vflow.core.workflow.module.integration
 
-import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
@@ -20,11 +19,11 @@ import com.chaomixian.vflow.core.module.ProgressUpdate
 import com.chaomixian.vflow.core.module.directToolMetadata
 import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.VBoolean
+import com.chaomixian.vflow.core.utils.dispatchGestureAndAwait
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.services.AccessibilityService as VFlowAccessibilityService
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 
 class IThomeCheckInModule : BaseModule() {
@@ -161,18 +160,6 @@ class IThomeCheckInModule : BaseModule() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 100L))
             .build()
-        val deferred = CompletableDeferred<Boolean>()
-        service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) {
-                super.onCompleted(gestureDescription)
-                deferred.complete(true)
-            }
-
-            override fun onCancelled(gestureDescription: GestureDescription?) {
-                super.onCancelled(gestureDescription)
-                deferred.complete(false)
-            }
-        }, null)
-        return deferred.await()
+        return service.dispatchGestureAndAwait(gesture)
     }
 }
