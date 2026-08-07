@@ -6,14 +6,33 @@ import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.execution.VariableResolver
 import com.chaomixian.vflow.core.module.*
+import com.chaomixian.vflow.core.types.VObject
 import com.chaomixian.vflow.core.types.VObjectFactory
 import com.chaomixian.vflow.core.types.VTypeRegistry
+import com.chaomixian.vflow.core.types.basic.VDictionary
 import com.chaomixian.vflow.core.types.basic.VList
 import com.chaomixian.vflow.core.types.basic.VNull
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 import org.json.JSONArray
 import org.json.JSONObject
+
+internal fun jsonValueToVObject(value: Any?): VObject {
+    if (value == null || value === JSONObject.NULL) return VNull
+    return when (value) {
+        is JSONArray -> VList((0 until value.length()).map { jsonValueToVObject(value.get(it)) })
+        is JSONObject -> {
+            val values = mutableMapOf<String, VObject>()
+            val keys = value.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                values[key] = jsonValueToVObject(value.get(key))
+            }
+            VDictionary(values)
+        }
+        else -> VObjectFactory.from(value)
+    }
+}
 
 /**
  * 解析 JSON 模块
@@ -162,8 +181,8 @@ class ParseJsonModule : BaseModule() {
             val firstRawValue = result.first
 
             // 转换为 VObject
-            val firstValue = VObjectFactory.from(firstRawValue)
-            val allVObjects = allRawValues.map { VObjectFactory.from(it) }
+            val firstValue = jsonValueToVObject(firstRawValue)
+            val allVObjects = allRawValues.map(::jsonValueToVObject)
 
             onProgress(ProgressUpdate("解析完成，找到 ${allRawValues.size} 个匹配项"))
 

@@ -18,6 +18,9 @@ import com.chaomixian.vflow.core.workflow.model.Workflow
 import com.chaomixian.vflow.ui.common.SearchableWorkflowDialog
 import com.chaomixian.vflow.ui.common.WorkflowDialogItem
 
+internal fun loadVariablesHelpTextRes(isCopyMode: Boolean): Int =
+    if (isCopyMode) R.string.help_load_variables_copy else R.string.help_load_variables_share
+
 class LoadVariablesModuleUIProvider : ModuleUIProvider {
 
     class ViewHolder(view: View) : CustomEditorViewHolder(view) {
@@ -69,6 +72,7 @@ class LoadVariablesModuleUIProvider : ModuleUIProvider {
             LoadVariablesModule.MODE_COPY -> holder.copyRadio.isChecked = true
             else -> holder.shareRadio.isChecked = true
         }
+        holder.helpText.setText(loadVariablesHelpTextRes(holder.copyRadio.isChecked))
 
         // 模式切换监听
         holder.radioGroup.setOnCheckedChangeListener { _, checkedId ->
@@ -102,11 +106,7 @@ class LoadVariablesModuleUIProvider : ModuleUIProvider {
 
         // 复制模式帮助文本切换
         holder.copyRadio.setOnCheckedChangeListener { _, isChecked ->
-            holder.helpText.text = if (isChecked) {
-                context.getString(R.string.help_load_variables_copy)
-            } else {
-                context.getString(R.string.help_load_variables_share)
-            }
+            holder.helpText.setText(loadVariablesHelpTextRes(isChecked))
         }
 
         return holder

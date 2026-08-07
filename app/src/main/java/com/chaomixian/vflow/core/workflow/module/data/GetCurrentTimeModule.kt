@@ -9,7 +9,26 @@ import com.chaomixian.vflow.core.types.basic.*
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.*
+
+internal fun resolveTimeZone(timezoneId: String): TimeZone? {
+    if (timezoneId.isBlank()) return TimeZone.getDefault()
+    runCatching { ZoneId.of(timezoneId) }
+        .getOrNull()
+        ?.let { return TimeZone.getTimeZone(it) }
+    return timezoneId.takeIf { it in TimeZone.getAvailableIDs() }?.let(TimeZone::getTimeZone)
+}
+
+internal fun formatIso8601Time(date: Date, timezone: TimeZone, locale: Locale): String =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", locale).apply {
+        timeZone = timezone
+    }.format(date)
+
+internal fun formatWeekdayName(date: Date, timezone: TimeZone, locale: Locale): String =
+    SimpleDateFormat("EEEE", locale).apply {
+        timeZone = timezone
+    }.format(date)
 
 /**
  * 获取当前时间模块
@@ -169,37 +188,20 @@ class GetCurrentTimeModule : BaseModule() {
         val rawFormat = context.getVariableAsString("format", FORMAT_DATETIME)
         val format = formatInput.normalizeEnumValue(rawFormat) ?: rawFormat
         val timezoneId = context.getVariableAsString("timezone", "")
+        val timezone = resolveTimeZone(timezoneId)
+            ?: return ExecutionResult.Failure("获取时间失败", "无效的时区: $timezoneId")
 
         try {
             // 获取当前时间
-            val now = if (timezoneId.isBlank()) {
-                System.currentTimeMillis()
-            } else {
-                // 使用指定时区
-                val timezone = TimeZone.getTimeZone(timezoneId)
-                Calendar.getInstance(timezone).timeInMillis
-            }
-
-            val calendar = if (timezoneId.isBlank()) {
-                Calendar.getInstance()
-            } else {
-                Calendar.getInstance(TimeZone.getTimeZone(timezoneId))
-            }
+            val now = System.currentTimeMillis()
+            val calendar = Calendar.getInstance(timezone)
             calendar.timeInMillis = now
 
             // 根据格式获取时间字符串
             val timeString = when (format) {
                 FORMAT_TIMESTAMP_MILLIS -> now.toString()
                 FORMAT_TIMESTAMP_SECONDS -> (now / 1000).toString()
-                FORMAT_ISO_8601 -> {
-                    val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
-                    if (timezoneId.isBlank()) {
-                        sdf.timeZone = TimeZone.getDefault()
-                    } else {
-                        sdf.timeZone = TimeZone.getTimeZone(timezoneId)
-                    }
-                    sdf.format(calendar.time)
-                }
+                FORMAT_ISO_8601 -> formatIso8601Time(calendar.time, timezone, Locale.getDefault())
                 else -> {
                     // 自定义格式
                     val pattern = when (format) {
@@ -210,11 +212,7 @@ class GetCurrentTimeModule : BaseModule() {
                         else -> "yyyy-MM-dd HH:mm:ss"
                     }
                     val sdf = SimpleDateFormat(pattern, Locale.getDefault())
-                    if (timezoneId.isBlank()) {
-                        sdf.timeZone = TimeZone.getDefault()
-                    } else {
-                        sdf.timeZone = TimeZone.getTimeZone(timezoneId)
-                    }
+                    sdf.timeZone = timezone
                     sdf.format(calendar.time)
                 }
             }
@@ -236,7 +234,7 @@ class GetCurrentTimeModule : BaseModule() {
                 else -> weekdayNumber - 1
             }
 
-            val weekdayName = SimpleDateFormat("EEEE", Locale.getDefault()).format(calendar.time)
+            val weekdayName = formatWeekdayName(calendar.time, timezone, Locale.getDefault())
 
             return ExecutionResult.Success(mapOf(
                 "time" to VString(timeString),
@@ -259,12 +257,8 @@ class GetCurrentTimeModule : BaseModule() {
 
     override fun validate(step: ActionStep, allSteps: List<ActionStep>): ValidationResult {
         val timezone = step.parameters["timezone"] as? String ?: ""
-        if (timezone.isNotBlank()) {
-            try {
-                TimeZone.getTimeZone(timezone)
-            } catch (e: Exception) {
-                return ValidationResult(false, "无效的时区: $timezone")
-            }
+        if (resolveTimeZone(timezone) == null) {
+            return ValidationResult(false, "无效的时区: $timezone")
         }
         return ValidationResult(true)
     }

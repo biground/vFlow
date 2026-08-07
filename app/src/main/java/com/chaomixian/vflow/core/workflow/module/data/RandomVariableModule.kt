@@ -14,6 +14,12 @@ import com.chaomixian.vflow.core.types.parser.VariablePathParser
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 
+internal fun calculateRandomStepCount(min: Double, max: Double, step: Double): Long? {
+    if (!min.isFinite() || !max.isFinite() || !step.isFinite() || min > max || step <= 0) return null
+    val stepCount = (max - min) / step
+    return stepCount.takeIf { it.isFinite() && it < Long.MAX_VALUE.toDouble() }?.toLong()
+}
+
 class RandomVariableModule : BaseModule() {
     companion object {
         private val TYPE_OPTIONS = listOf(CreateVariableModule.TYPE_NUMBER, CreateVariableModule.TYPE_STRING)
@@ -215,11 +221,12 @@ class RandomVariableModule : BaseModule() {
                     return ExecutionResult.Failure(title, message)
                 }
 
-                // 生成逻辑
-                val range = (max - min)
-                // 确保 stepsCount 不会因为浮点数精度问题而小于0
-                val stepsCount = (range / step).toInt()
-                val randomStep = (0..stepsCount).random()
+                val stepsCount = calculateRandomStepCount(min, max, step)
+                    ?: return ExecutionResult.Failure(
+                        appContext.getString(R.string.error_vflow_variable_random_param_error),
+                        appContext.getString(R.string.error_vflow_variable_random_range_invalid)
+                    )
+                val randomStep = (0L..stepsCount).random()
                 val rawResult = min + (randomStep * step)
 //                Log.d("RandomVariableModule", "execute: rawResult=$rawResult")
 
