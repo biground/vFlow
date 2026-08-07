@@ -26,8 +26,12 @@ class IActivityManagerWrapper : ServiceWrapper("activity", "android.app.IActivit
 
         when (method) {
             "forceStopPackage" -> {
-                forceStopPackage(params.getString("package"))
-                result.put("success", true)
+                val success = invokeForceStopPackage(
+                    serviceInterface,
+                    forceStopPackageMethod,
+                    params.getString("package")
+                )
+                result.put("success", success)
             }
             else -> {
                 result.put("success", false)
@@ -37,15 +41,18 @@ class IActivityManagerWrapper : ServiceWrapper("activity", "android.app.IActivit
         return result
     }
 
-    private fun forceStopPackage(packageName: String) {
-        if (serviceInterface == null || forceStopPackageMethod == null) return
-        try {
-            val args = arrayOfNulls<Any>(forceStopPackageMethod!!.parameterTypes.size)
-            args[0] = packageName
-            if (args.size > 1) args[1] = 0 // userId = 0 (USER_OWNER)
-            forceStopPackageMethod!!.invoke(serviceInterface, *args)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+}
+
+internal fun invokeForceStopPackage(service: Any?, method: Method?, packageName: String): Boolean {
+    if (service == null || method == null || method.parameterCount == 0) return false
+    return try {
+        val args = arrayOfNulls<Any>(method.parameterCount)
+        args[0] = packageName
+        if (args.size > 1) args[1] = 0 // userId = 0 (USER_OWNER)
+        method.invoke(service, *args)
+        true
+    } catch (e: Exception) {
+        e.printStackTrace()
+        false
     }
 }

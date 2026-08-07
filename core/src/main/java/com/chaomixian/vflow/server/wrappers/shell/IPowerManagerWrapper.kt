@@ -23,8 +23,8 @@ class IPowerManagerWrapper : ServiceWrapper("power", "android.os.IPowerManager\$
     override fun handle(method: String, params: JSONObject): JSONObject {
         val result = JSONObject()
         when (method) {
-            "wakeUp" -> { wakeUp(); result.put("success", true) }
-            "goToSleep" -> { goToSleep(); result.put("success", true) }
+            "wakeUp" -> result.put("success", wakeUp())
+            "goToSleep" -> result.put("success", goToSleep())
             "isInteractive" -> {
                 val interactive = isInteractive()
                 result.put("success", true)
@@ -38,9 +38,9 @@ class IPowerManagerWrapper : ServiceWrapper("power", "android.os.IPowerManager\$
         return result
     }
 
-    private fun wakeUp() {
-        if (serviceInterface == null || wakeUpMethod == null) return
-        try {
+    private fun wakeUp(): Boolean {
+        if (serviceInterface == null || wakeUpMethod == null) return false
+        return try {
             val time = SystemClock.uptimeMillis()
             val paramTypes = wakeUpMethod!!.parameterTypes
             val args = arrayOfNulls<Any>(paramTypes.size)
@@ -65,14 +65,16 @@ class IPowerManagerWrapper : ServiceWrapper("power", "android.os.IPowerManager\$
             }
 
             wakeUpMethod!!.invoke(serviceInterface, *args)
+            true
         } catch (e: Exception) {
             e.printStackTrace()
+            false
         }
     }
 
-    private fun goToSleep() {
-        if (serviceInterface == null || goToSleepMethod == null) return
-        try {
+    private fun goToSleep(): Boolean {
+        if (serviceInterface == null || goToSleepMethod == null) return false
+        return try {
             val time = SystemClock.uptimeMillis()
             val paramTypes = goToSleepMethod!!.parameterTypes
             val args = arrayOfNulls<Any>(paramTypes.size)
@@ -97,8 +99,10 @@ class IPowerManagerWrapper : ServiceWrapper("power", "android.os.IPowerManager\$
             }
 
             goToSleepMethod!!.invoke(serviceInterface, *args)
+            true
         } catch (e: Exception) {
             e.printStackTrace()
+            false
         }
     }
 

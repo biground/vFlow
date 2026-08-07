@@ -154,57 +154,45 @@ class IActivityTaskManagerWrapper : ServiceWrapper("activity_task", "android.app
         }
     }
 
-    /**
-     * 解析任务信息
-     */
-    private fun parseTaskInfo(task: Any): JSONObject {
-        return try {
-            val taskClass = task.javaClass
+}
 
-            // 获取基本信息
-            val taskId = taskClass.getDeclaredMethod("taskId").invoke(task) as? Int ?: -1
-            val stackId = taskClass.getDeclaredMethod("stackId").invoke(task) as? Int ?: -1
+internal fun parseTaskInfo(task: Any): JSONObject {
+    return try {
+        val taskId = readPublicField(task, "taskId") as? Int
+            ?: readPublicField(task, "id") as? Int
+            ?: -1
+        val stackId = readPublicField(task, "stackId") as? Int ?: -1
+        val topActivity = readPublicField(task, "topActivity")
+        val baseActivity = readPublicField(task, "baseActivity")
 
-            // 获取顶层 Activity
-            val topActivity = try {
-                val topActivityObj = taskClass.getDeclaredMethod("topActivity").invoke(task)
-                val componentNameClass = Class.forName("android.content.ComponentName")
-                val getPackageName = componentNameClass.getDeclaredMethod("getPackageName")
-                val getClassName = componentNameClass.getDeclaredMethod("getClassName")
-                val pkg = getPackageName.invoke(topActivityObj) as? String ?: ""
-                val cls = getClassName.invoke(topActivityObj) as? String ?: ""
-                "$pkg/$cls"
-            } catch (e: Exception) {
-                ""
-            }
-
-            val baseActivityObj = try {
-                taskClass.getDeclaredMethod("baseActivity").invoke(task)
-            } catch (e: Exception) {
-                null
-            }
-
-            val basePackageName = if (baseActivityObj != null) {
-                try {
-                    val componentNameClass = Class.forName("android.content.ComponentName")
-                    val getPackageName = componentNameClass.getDeclaredMethod("getPackageName")
-                    getPackageName.invoke(baseActivityObj) as? String ?: ""
-                } catch (e: Exception) {
-                    ""
-                }
-            } else {
-                ""
-            }
-
-            JSONObject().apply {
-                put("taskId", taskId)
-                put("stackId", stackId)
-                put("topActivity", topActivity)
-                put("packageName", basePackageName)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            JSONObject()
+        JSONObject().apply {
+            put("taskId", taskId)
+            put("stackId", stackId)
+            put("topActivity", componentName(topActivity))
+            put("packageName", componentPackage(baseActivity))
         }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        JSONObject()
     }
+}
+
+private fun readPublicField(target: Any, name: String): Any? {
+    return try {
+        target.javaClass.getField(name).get(target)
+    } catch (_: NoSuchFieldException) {
+        null
+    }
+}
+
+private fun componentName(component: Any?): String {
+    if (component == null) return ""
+    val packageName = componentPackage(component)
+    val className = component.javaClass.getMethod("getClassName").invoke(component) as? String ?: ""
+    return "$packageName/$className"
+}
+
+private fun componentPackage(component: Any?): String {
+    if (component == null) return ""
+    return component.javaClass.getMethod("getPackageName").invoke(component) as? String ?: ""
 }

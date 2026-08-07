@@ -220,7 +220,7 @@ abstract class BaseWorker(
                     return result
                 }
 
-                val execResult = executeCommand(cmd)
+                val execResult = executeShellCommand(cmd, executor)
                 result.put("success", execResult.success)
                 result.put("output", execResult.output)
                 result.put("exitCode", execResult.exitCode)
@@ -281,45 +281,4 @@ abstract class BaseWorker(
         }
     }
 
-    /**
-     * 执行 Shell 命令
-     * @param command 要执行的命令
-     * @return 结构化执行结果
-     */
-    private data class ShellExecResult(
-        val output: String,
-        val exitCode: Int,
-        val success: Boolean
-    )
-
-    private fun executeCommand(command: String): ShellExecResult {
-        return try {
-            val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
-
-            val stdout = process.inputStream.bufferedReader().use { it.readText() }
-            val stderr = process.errorStream.bufferedReader().use { it.readText() }
-            val exitCode = process.waitFor()
-
-            if (exitCode == 0) {
-                ShellExecResult(
-                    output = stdout.trim(),
-                    exitCode = exitCode,
-                    success = true
-                )
-            } else {
-                val errorMsg = if (stderr.isNotBlank()) stderr else if (stdout.isNotBlank()) stdout else "Exit code $exitCode"
-                ShellExecResult(
-                    output = "Error: ${errorMsg.trim()}",
-                    exitCode = exitCode,
-                    success = false
-                )
-            }
-        } catch (e: Exception) {
-            ShellExecResult(
-                output = "Error: ${e.message}",
-                exitCode = -1,
-                success = false
-            )
-        }
-    }
 }

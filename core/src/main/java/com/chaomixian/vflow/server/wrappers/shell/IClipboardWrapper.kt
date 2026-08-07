@@ -129,6 +129,7 @@ class IClipboardWrapper : ServiceWrapper("clipboard", "android.content.IClipboar
 
             return try {
                 val thread = HandlerThread("vflow-core-clipboard-listener").also { it.start() }
+                listenerThread = thread
                 val handler = Handler(thread.looper)
                 val constructor = ClipboardManager::class.java.getDeclaredConstructor(
                     android.content.Context::class.java,

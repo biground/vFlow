@@ -179,7 +179,7 @@ class INfcAdapterWrapper : ServiceWrapper("nfc", "android.nfc.INfcAdapter\$Stub"
 
         // 首先尝试使用 isEnabled 方法
         if (isEnabledMethod != null) {
-            return try {
+            try {
                 Logger.debug("NfcAdapter", "Using isEnabled method...")
                 val paramCount = isEnabledMethod!!.parameterTypes.size
                 Logger.debug("NfcAdapter", "isEnabled has $paramCount parameters")
@@ -201,17 +201,15 @@ class INfcAdapterWrapper : ServiceWrapper("nfc", "android.nfc.INfcAdapter\$Stub"
                     isEnabledMethod!!.invoke(serviceInterface, *args) as? Boolean ?: false
                 }
                 Logger.debug("NfcAdapter", "isEnabled result: $result")
-                result
+                return result
             } catch (e: Exception) {
                 Logger.error("NfcAdapter", "isEnabled failed: ${e.message}", e)
-                // 继续尝试其他方法
-                false
             }
         }
 
         // 如果 isEnabled 不存在或失败，尝试使用 getState 方法
         if (getStateMethod != null) {
-            return try {
+            try {
                 Logger.debug("NfcAdapter", "Using getState method...")
                 val state = getStateMethod!!.invoke(serviceInterface) as? Int ?: -1
                 Logger.debug("NfcAdapter", "getState result: $state")
@@ -219,10 +217,9 @@ class INfcAdapterWrapper : ServiceWrapper("nfc", "android.nfc.INfcAdapter\$Stub"
                 // STATE_OFF = 1, STATE_TURNING_ON = 2, STATE_ON = 3, STATE_TURNING_OFF = 4
                 val isEnabled = state == 3 // STATE_ON
                 Logger.info("NfcAdapter", "NFC enabled: $isEnabled (state=$state)")
-                isEnabled
+                return isEnabled
             } catch (e: Exception) {
                 Logger.error("NfcAdapter", "getState failed: ${e.message}", e)
-                false
             }
         }
 

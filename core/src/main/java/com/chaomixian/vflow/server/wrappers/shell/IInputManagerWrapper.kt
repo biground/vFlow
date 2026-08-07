@@ -11,6 +11,10 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.lang.reflect.Method
 
+internal fun isValidReplaySpeed(speedMultiplier: Float): Boolean {
+    return speedMultiplier.isFinite() && speedMultiplier > 0f
+}
+
 class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IInputManager\$Stub") {
 
     private var injectInputEventMethod: Method? = null
@@ -28,26 +32,29 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
 
     override fun handle(method: String, params: JSONObject): JSONObject {
         val result = JSONObject()
+        if (!isAvailable || injectInputEventMethod == null) {
+            return result
+                .put("success", false)
+                .put("error", "Input service is not available or no permission")
+        }
+
         when (method) {
             "tap" -> {
-                tap(params.getInt("x").toFloat(), params.getInt("y").toFloat())
-                result.put("success", true)
+                result.put("success", tapWithResult(params.getInt("x").toFloat(), params.getInt("y").toFloat()))
             }
             "swipe" -> {
-                swipe(
+                val success = swipeWithResult(
                     params.getInt("x1").toFloat(), params.getInt("y1").toFloat(),
                     params.getInt("x2").toFloat(), params.getInt("y2").toFloat(),
                     params.optLong("duration", 300)
                 )
-                result.put("success", true)
+                result.put("success", success)
             }
             "key" -> {
-                key(params.getInt("code"))
-                result.put("success", true)
+                result.put("success", keyWithResult(params.getInt("code")))
             }
             "inputText" -> {
-                inputText(params.getString("text"))
-                result.put("success", true)
+                result.put("success", inputTextWithResult(params.getString("text")))
             }
             "replaySequence" -> {
                 val success = replaySequence(
@@ -83,24 +90,33 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
     // --- 业务逻辑 ---
 
     fun tap(x: Float, y: Float) {
+        tapWithResult(x, y)
+    }
+
+    private fun tapWithResult(x: Float, y: Float): Boolean {
         val now = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0)
         down.source = SOURCE_TOUCHSCREEN
-        inject(down)
+        val downSuccess = inject(down)
 
         val up = MotionEvent.obtain(now, now + 50, MotionEvent.ACTION_UP, x, y, 0)
         up.source = SOURCE_TOUCHSCREEN
-        inject(up)
+        val upSuccess = inject(up)
 
         down.recycle()
         up.recycle()
+        return downSuccess && upSuccess
     }
 
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long) {
+        swipeWithResult(x1, y1, x2, y2, duration)
+    }
+
+    private fun swipeWithResult(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long): Boolean {
         val now = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x1, y1, 0)
         down.source = SOURCE_TOUCHSCREEN
-        inject(down)
+        var success = inject(down)
 
         val steps = (duration / 10).coerceAtLeast(1)
         for (i in 0..steps) {
@@ -109,36 +125,46 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
             val y = y1 + (y2 - y1) * alpha
             val move = MotionEvent.obtain(now, now + (duration * alpha).toLong(), MotionEvent.ACTION_MOVE, x, y, 0)
             move.source = SOURCE_TOUCHSCREEN
-            inject(move)
+            if (!inject(move)) success = false
             move.recycle()
             Thread.sleep(10)
         }
 
         val up = MotionEvent.obtain(now, now + duration, MotionEvent.ACTION_UP, x2, y2, 0)
         up.source = SOURCE_TOUCHSCREEN
-        inject(up)
+        if (!inject(up)) success = false
 
         down.recycle()
         up.recycle()
+        return success
     }
 
     fun key(keyCode: Int) {
+        keyWithResult(keyCode)
+    }
+
+    private fun keyWithResult(keyCode: Int): Boolean {
         val now = SystemClock.uptimeMillis()
         val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
-        inject(down)
+        val downSuccess = inject(down)
 
         val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
-        inject(up)
+        val upSuccess = inject(up)
+        return downSuccess && upSuccess
     }
 
     fun inputText(text: String) {
+        inputTextWithResult(text)
+    }
+
+    private fun inputTextWithResult(text: String): Boolean {
         val kcm = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
-        val events = kcm.getEvents(text.toCharArray())
-        if (events != null) {
-            for (e in events) {
-                inject(e)
-            }
+        val events = kcm.getEvents(text.toCharArray()) ?: return false
+        var success = true
+        for (event in events) {
+            if (!inject(event)) success = false
         }
+        return success
     }
 
     /**
@@ -148,6 +174,7 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
      * @return 是否成功回放
      */
     fun replaySequence(sequenceJson: String, speedMultiplier: Float = 1.0f): Boolean {
+        if (!isValidReplaySpeed(speedMultiplier)) return false
         return try {
             // 解析JSON数据
             val jsonData = JSONObject(sequenceJson)
@@ -158,6 +185,7 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
             }
 
             val now = SystemClock.uptimeMillis()
+            var success = true
 
             // 回放所有事件
             for (i in 0 until eventsArray.length()) {
@@ -181,7 +209,7 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
                     0
                 )
                 motionEvent.source = SOURCE_TOUCHSCREEN
-                inject(motionEvent)
+                if (!inject(motionEvent)) success = false
                 motionEvent.recycle()
 
                 // 如果不是最后一个事件，需要等待
@@ -195,7 +223,7 @@ class IInputManagerWrapper : ServiceWrapper("input", "android.hardware.input.IIn
                 }
             }
 
-            true
+            success
         } catch (e: Exception) {
             e.printStackTrace()
             false
