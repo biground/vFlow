@@ -5,16 +5,51 @@ import android.content.Context
 import com.chaomixian.vflow.R
 import com.chaomixian.vflow.core.execution.ExecutionContext
 import com.chaomixian.vflow.core.execution.LuaExecutor
-import com.chaomixian.vflow.core.execution.VariableResolver
 import com.chaomixian.vflow.core.module.*
-import com.chaomixian.vflow.core.types.VObject
 import com.chaomixian.vflow.core.types.VObjectFactory
 import com.chaomixian.vflow.core.types.basic.*
+import com.chaomixian.vflow.core.types.complex.VFile
+import com.chaomixian.vflow.core.types.complex.VImage
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.permissions.Permission
 import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.permissions.PermissionType
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
+
+internal fun resolveScriptedModuleInput(
+    inputDefinition: InputDefinition,
+    context: ExecutionContext
+): Any? {
+    val value = if (inputDefinition.acceptsMagicVariable) {
+        context.magicVariables[inputDefinition.id] ?: context.variables[inputDefinition.id]
+    } else {
+        context.variables[inputDefinition.id]
+    }
+    return value?.raw
+}
+
+internal fun wrapScriptedModuleOutput(value: Any, typeHint: String): Any {
+    return when (typeHint.lowercase()) {
+        "text" -> VString(value.toString())
+        "number" -> VNumber(value.toString().toDoubleOrNull() ?: 0.0)
+        "boolean" -> VBoolean(value.toString().toBoolean())
+        "list" -> {
+            if (value is List<*>) {
+                VList(value.map { VObjectFactory.from(it) })
+            } else VList(emptyList())
+        }
+        "dictionary" -> {
+            if (value is Map<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                val vMap = (value as Map<String, Any?>).mapValues { VObjectFactory.from(it.value) }
+                VDictionary(vMap)
+            } else VDictionary(emptyMap())
+        }
+        "image" -> if (value is VImage) value else VImage(value.toString())
+        "file" -> if (value is VFile) value else VFile(value.toString())
+        else -> VString(value.toString())
+    }
+}
 
 /**
  * 动态脚本模块。
@@ -25,18 +60,20 @@ class ScriptedModule(
     private val scriptContent: String
 ) : BaseModule() {
 
+    private val category = manifest.category ?: "用户脚本"
+
     override val id = manifest.id
     override val metadata = ActionMetadata(
         name = manifest.name,
         description = manifest.description,
         iconRes = R.drawable.rounded_lua_24,
-        category = manifest.category,
-        categoryId = ModuleCategories.resolveId(manifest.category) ?: ModuleCategories.USER_MODULE
+        category = category,
+        categoryId = ModuleCategories.resolveId(category) ?: ModuleCategories.USER_MODULE
     )
 
     // 公开元数据供 UI 使用
-    val author: String get() = manifest.author
-    val version: String get() = manifest.version
+    val author: String get() = manifest.author ?: "Unknown"
+    val version: String get() = manifest.version ?: "Unknown"
 
     // 动态映射权限
     override val requiredPermissions: List<Permission> by lazy {
@@ -92,18 +129,7 @@ class ScriptedModule(
         // 解析所有输入参数
         val inputs = mutableMapOf<String, Any?>()
         getInputs().forEach { inputDef ->
-            val vObj = context.getVariable(inputDef.id)
-            if (inputDef.acceptsMagicVariable) {
-                if (vObj !is VNull) {
-                    inputs[inputDef.id] = vObj.raw
-                } else if (vObj is VString) {
-                    inputs[inputDef.id] = VariableResolver.resolve(vObj.raw, context)
-                } else {
-                    inputs[inputDef.id] = vObj.raw
-                }
-            } else {
-                inputs[inputDef.id] = vObj.raw
-            }
+            inputs[inputDef.id] = resolveScriptedModuleInput(inputDef, context)
         }
 
         // 准备 Lua 环境并执行
@@ -119,7 +145,7 @@ class ScriptedModule(
             manifest.outputs?.forEach { outputDef ->
                 val value = resultTable[outputDef.id]
                 if (value != null) {
-                    outputs[outputDef.id] = wrapToVariable(value, outputDef.type)
+                    outputs[outputDef.id] = wrapScriptedModuleOutput(value, outputDef.type)
                 }
             }
 
@@ -130,30 +156,4 @@ class ScriptedModule(
         }
     }
 
-    private fun wrapToVariable(value: Any, typeHint: String): Any {
-        return when (typeHint.lowercase()) {
-            "text" -> VString(value.toString())
-            "number" -> {
-                val num = value.toString().toDoubleOrNull() ?: 0.0
-                VNumber(num)
-            }
-            "boolean" -> VBoolean(value.toString().toBoolean())
-            "list" -> {
-                if (value is List<*>) {
-                    // Convert List<Any?> to List<VObject>
-                    val vObjects = value.mapNotNull { VObjectFactory.from(it) as? VObject }
-                    VList(vObjects)
-                } else VList(emptyList())
-            }
-            "dictionary" -> {
-                if (value is Map<*, *>) {
-                    @Suppress("UNCHECKED_CAST")
-                    // Convert Map<String, Any?> to Map<String, VObject>
-                    val vMap = (value as Map<String, Any?>).mapValues { VObjectFactory.from(it.value) }
-                    VDictionary(vMap)
-                } else VDictionary(emptyMap())
-            }
-            else -> VString(value.toString())
-        }
-    }
 }

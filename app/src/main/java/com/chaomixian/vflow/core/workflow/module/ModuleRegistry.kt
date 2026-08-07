@@ -24,6 +24,11 @@ object ModuleRegistry {
     private val modules = mutableMapOf<String, ActionModule>()
     private var isCoreInitialized = false // 这里的Core是指内建额度模块
 
+    // ponytail: 全局锁覆盖低频重建；只有性能数据证明争用时才改为原子快照。
+    @Synchronized
+    internal fun <T> withRegistryMutationLock(block: () -> T): T = block()
+
+    @Synchronized
     fun register(module: ActionModule, context: Context? = null) {
         if (modules.containsKey(module.id)) {
             DebugLogger.w(TAG,"警告: 模块ID '${module.id}' 被重复注册。")
@@ -36,9 +41,13 @@ object ModuleRegistry {
         }
     }
 
+    @Synchronized
     fun getModule(id: String): ActionModule? = modules[id]
+
+    @Synchronized
     fun getAllModules(): List<ActionModule> = modules.values.toList()
 
+    @Synchronized
     fun getModulesByCategory(): Map<String, List<ActionModule>> {
         return modules.values
             .filter { it.blockBehavior.type != BlockType.BLOCK_END && it.blockBehavior.type != BlockType.BLOCK_MIDDLE }
@@ -50,6 +59,7 @@ object ModuleRegistry {
      * 强制重置注册表。
      * 用于在删除模块后清空缓存，以便重新加载。
      */
+    @Synchronized
     fun reset() {
         modules.clear()
         isCoreInitialized = false
@@ -59,6 +69,7 @@ object ModuleRegistry {
      * 初始化模块注册表
      * @param context Application Context，用于注入到模块中以支持国际化
      */
+    @Synchronized
     fun initialize(context: Context) {
         // 如果核心模块已经注册过，就不再执行 modules.clear()，防止误删用户模块
         if (isCoreInitialized) return

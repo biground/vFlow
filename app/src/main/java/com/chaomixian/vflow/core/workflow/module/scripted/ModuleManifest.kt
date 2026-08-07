@@ -15,9 +15,9 @@ data class ModuleManifest(
     val id: String,
     val name: String,
     val description: String,
-    val category: String = "用户脚本",
-    val author: String = "Unknown",
-    val version: String = "Unknown",
+    val category: String? = "用户脚本",
+    val author: String? = "Unknown",
+    val version: String? = "Unknown",
     val inputs: List<JsonInput>? = null,   // 改为可空
     val outputs: List<JsonOutput>? = null, // 改为可空
     val permissions: List<String>? = null  // 改为可空
@@ -31,10 +31,11 @@ data class JsonInput(
     val name: String,
     val type: String, // "string", "number", "boolean", "enum", "any"
     val defaultValue: Any? = null,
-    val options: List<String>? = null, // 改为可空，防止 NPE
-    @SerializedName("magic_variable") val acceptsMagicVariable: Boolean = true
+    val options: List<String?>? = null, // 改为可空，防止 NPE
+    @SerializedName("magic_variable") val acceptsMagicVariable: Boolean? = true
 ) {
     fun toInputDefinition(): InputDefinition {
+        val allowsMagicVariable = acceptsMagicVariable ?: true
         val staticType = when (type.lowercase()) {
             "number" -> ParameterType.NUMBER
             "boolean" -> ParameterType.BOOLEAN
@@ -42,15 +43,21 @@ data class JsonInput(
             "any" -> ParameterType.ANY
             else -> ParameterType.STRING
         }
+        val validOptions = options.orEmpty().also { values ->
+            require(values.none { it == null }) { "输入 '$id' 的 options 不能包含 null" }
+        }.filterNotNull()
+        require(staticType != ParameterType.ENUM || validOptions.isNotEmpty()) {
+            "枚举输入 '$id' 必须提供 options"
+        }
         return InputDefinition(
             id = id,
             name = name,
             staticType = staticType,
             defaultValue = defaultValue,
             // 如果 options 为 null，则使用空列表
-            options = options ?: emptyList(),
-            acceptsMagicVariable = acceptsMagicVariable,
-            acceptsNamedVariable = acceptsMagicVariable
+            options = validOptions,
+            acceptsMagicVariable = allowsMagicVariable,
+            acceptsNamedVariable = allowsMagicVariable
         )
     }
 }

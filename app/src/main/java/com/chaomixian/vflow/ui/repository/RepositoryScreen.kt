@@ -74,6 +74,7 @@ import com.chaomixian.vflow.core.workflow.FolderManager
 import com.chaomixian.vflow.core.workflow.WorkflowManager
 import com.chaomixian.vflow.core.workflow.module.scripted.ModuleManager
 import com.chaomixian.vflow.core.workflow.module.scripted.ScriptedModule
+import com.chaomixian.vflow.core.workflow.module.scripted.resolveModuleDirectory
 import com.chaomixian.vflow.data.repository.api.RepositoryApiClient
 import com.chaomixian.vflow.data.repository.model.RepoModule
 import com.chaomixian.vflow.data.repository.model.RepoWorkflow
@@ -523,6 +524,7 @@ fun RepositoryScreen(
         AlertDialog(
             onDismissRequest = {
                 storeInstallPrompt.archiveFile.delete()
+                ModuleManager.discardInstall(storeInstallPrompt.session)
                 pendingStoreModuleInstall = null
             },
             title = { Text(stringResource(R.string.dialog_module_conflict_title)) },
@@ -571,6 +573,7 @@ fun RepositoryScreen(
                 TextButton(
                     onClick = {
                         storeInstallPrompt.archiveFile.delete()
+                        ModuleManager.discardInstall(storeInstallPrompt.session)
                         pendingStoreModuleInstall = null
                     }
                 ) {
@@ -583,7 +586,10 @@ fun RepositoryScreen(
     val localInstallPrompt = pendingLocalModuleInstall
     if (localInstallPrompt != null) {
         AlertDialog(
-            onDismissRequest = { pendingLocalModuleInstall = null },
+            onDismissRequest = {
+                ModuleManager.discardInstall(localInstallPrompt.session)
+                pendingLocalModuleInstall = null
+            },
             title = { Text(stringResource(R.string.dialog_module_exists_title)) },
             text = {
                 Text(
@@ -610,7 +616,10 @@ fun RepositoryScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingLocalModuleInstall = null }) {
+                TextButton(onClick = {
+                    ModuleManager.discardInstall(localInstallPrompt.session)
+                    pendingLocalModuleInstall = null
+                }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -1558,13 +1567,15 @@ private suspend fun deleteLocalModule(
     onDeleted: () -> Unit,
 ) {
     withContext(Dispatchers.IO) {
-        val targetDir = File(StorageManager.modulesDir, module.id)
+        val targetDir = resolveModuleDirectory(StorageManager.modulesDir, module.id)
         if (targetDir.exists()) {
             targetDir.deleteRecursively()
         }
-        ModuleRegistry.reset()
-        ModuleRegistry.initialize(context.applicationContext)
-        ModuleManager.loadModules(context.applicationContext, force = true)
+        ModuleRegistry.withRegistryMutationLock {
+            ModuleRegistry.reset()
+            ModuleRegistry.initialize(context.applicationContext)
+            ModuleManager.loadModules(context.applicationContext, force = true)
+        }
     }
     Toast.makeText(
         context,

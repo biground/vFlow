@@ -8,7 +8,57 @@ import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.utils.StorageManager
 import com.google.gson.Gson
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipInputStream
+
+internal fun resolveModuleDirectory(modulesDir: File, moduleId: String): File {
+    val canonicalModulesDir = modulesDir.canonicalFile
+    val targetDir = File(canonicalModulesDir, moduleId).canonicalFile
+    require(targetDir.parentFile == canonicalModulesDir) { "模块 ID 包含无效路径" }
+    return targetDir
+}
+
+internal fun <T> failedModuleInstall(stagingDir: File?, error: Throwable): Result<T> {
+    stagingDir?.deleteRecursively()
+    return Result.failure(error)
+}
+
+internal fun installModuleFiles(sourceDir: File, targetDir: File) {
+    if (!sourceDir.isDirectory) throw IOException("模块源目录不存在")
+    if (targetDir.exists() && !targetDir.deleteRecursively()) {
+        throw IOException("无法清理旧模块目录")
+    }
+    if (!targetDir.mkdirs() && !targetDir.isDirectory) {
+        throw IOException("无法创建模块目录")
+    }
+    if (!sourceDir.copyRecursively(targetDir, overwrite = true)) {
+        throw IOException("复制模块文件失败")
+    }
+}
+
+internal fun createValidatedScriptedModule(
+    manifest: ModuleManifest,
+    scriptContent: String
+): ScriptedModule {
+    val module = ScriptedModule(manifest, scriptContent)
+    module.getInputs()
+    module.getOutputs()
+    module.requiredPermissions
+    return module
+}
+
+internal fun createValidatedInstallSession(
+    manifest: ModuleManifest,
+    scriptContent: String,
+    moduleRoot: File,
+    stagingDir: File,
+    modulesDir: File
+): ModuleManager.InstallSession {
+    require(manifest.id.isNotBlank()) { "模块 ID 不能为空" }
+    resolveModuleDirectory(modulesDir, manifest.id)
+    createValidatedScriptedModule(manifest, scriptContent)
+    return ModuleManager.InstallSession(manifest, moduleRoot, stagingDir)
+}
 
 object ModuleManager {
     private const val TAG = "ModuleManager"
@@ -21,7 +71,8 @@ object ModuleManager {
     // 安装会话数据类
     data class InstallSession(
         val manifest: ModuleManifest,
-        val tempDir: File
+        val tempDir: File,
+        val stagingDir: File
     )
 
     /**
@@ -30,12 +81,14 @@ object ModuleManager {
      * 不会覆盖现有模块，用于 UI 检查冲突。
      */
     fun prepareInstall(context: Context, zipUri: Uri): Result<InstallSession> {
+        var stagingDir: File? = null
         return try {
             val inputStream = context.contentResolver.openInputStream(zipUri)
                 ?: return Result.failure(Exception("无法打开文件"))
 
             // 使用临时目录
             val tempDir = File(StorageManager.tempDir, "install_${System.currentTimeMillis()}")
+            stagingDir = tempDir
             if (tempDir.exists()) tempDir.deleteRecursively()
             tempDir.mkdirs()
 
@@ -61,27 +114,33 @@ object ModuleManager {
 
             // 查找 manifest.json (处理可能的嵌套目录)
             val manifestFile = tempDir.walkTopDown().find { it.name == MANIFEST_NAME }
-                ?: return Result.failure(Exception("模块格式错误：未找到 manifest.json"))
+                ?: return failedModuleInstall(tempDir, Exception("模块格式错误：未找到 manifest.json"))
 
             // 确定模块的真实根目录
             val moduleRoot = manifestFile.parentFile ?: tempDir
 
             // 校验 script.lua
-            if (!File(moduleRoot, SCRIPT_NAME).exists()) {
-                return Result.failure(Exception("模块格式错误：未找到 script.lua"))
+            val scriptFile = File(moduleRoot, SCRIPT_NAME)
+            if (!scriptFile.exists()) {
+                return failedModuleInstall(tempDir, Exception("模块格式错误：未找到 script.lua"))
             }
 
             // 解析 Manifest
             val manifest = gson.fromJson(manifestFile.readText(), ModuleManifest::class.java)
-            if (manifest.id.isBlank()) {
-                return Result.failure(Exception("模块 ID 不能为空"))
-            }
 
             // 返回会话信息 (包含模块根目录)
-            Result.success(InstallSession(manifest, moduleRoot))
+            Result.success(
+                createValidatedInstallSession(
+                    manifest = manifest,
+                    scriptContent = scriptFile.readText(),
+                    moduleRoot = moduleRoot,
+                    stagingDir = tempDir,
+                    modulesDir = StorageManager.modulesDir
+                )
+            )
         } catch (e: Exception) {
             DebugLogger.e(TAG, "准备安装模块失败", e)
-            Result.failure(e)
+            failedModuleInstall(stagingDir, e)
         }
     }
 
@@ -93,27 +152,24 @@ object ModuleManager {
         return try {
             val modulesDir = StorageManager.modulesDir
             // 使用 ID 作为目录名
-            val targetDir = File(modulesDir, session.manifest.id)
+            val targetDir = resolveModuleDirectory(modulesDir, session.manifest.id)
 
-            if (targetDir.exists()) {
-                targetDir.deleteRecursively()
-            }
-            targetDir.mkdirs()
-
-            // 从临时目录复制到正式目录
-            session.tempDir.copyRecursively(targetDir, overwrite = true)
-
-            // 清理临时文件
-            session.tempDir.deleteRecursively()
+            installModuleFiles(session.tempDir, targetDir)
 
             // 立即加载
-            loadSingleModule(targetDir)
+            check(loadSingleModule(targetDir)) { "模块加载失败" }
 
             Result.success("模块 '${session.manifest.name}' 安装成功")
         } catch (e: Exception) {
             DebugLogger.e(TAG, "提交安装失败", e)
             Result.failure(e)
+        } finally {
+            discardInstall(session)
         }
+    }
+
+    fun discardInstall(session: InstallSession) {
+        session.stagingDir.deleteRecursively()
     }
 
     /**
@@ -140,21 +196,22 @@ object ModuleManager {
         hasLoaded = true
     }
 
-    private fun loadSingleModule(moduleDir: File) {
-        try {
+    internal fun loadSingleModule(moduleDir: File): Boolean {
+        return try {
             val manifestFile = File(moduleDir, MANIFEST_NAME)
             val scriptFile = File(moduleDir, SCRIPT_NAME)
 
-            if (manifestFile.exists() && scriptFile.exists()) {
-                val manifest = gson.fromJson(manifestFile.readText(), ModuleManifest::class.java)
-                val scriptContent = scriptFile.readText()
+            if (!manifestFile.exists() || !scriptFile.exists()) return false
+            val manifest = gson.fromJson(manifestFile.readText(), ModuleManifest::class.java)
+            val scriptContent = scriptFile.readText()
 
-                val module = ScriptedModule(manifest, scriptContent)
-                ModuleRegistry.register(module)
-                DebugLogger.d(TAG, "已加载用户模块: ${manifest.name} (${manifest.id})")
-            }
+            val module = createValidatedScriptedModule(manifest, scriptContent)
+            ModuleRegistry.register(module)
+            DebugLogger.d(TAG, "已加载用户模块: ${manifest.name} (${manifest.id})")
+            true
         } catch (e: Exception) {
             DebugLogger.e(TAG, "加载模块 ${moduleDir.name} 失败", e)
+            false
         }
     }
 
