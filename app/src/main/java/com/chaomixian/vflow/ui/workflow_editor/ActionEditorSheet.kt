@@ -675,6 +675,7 @@ class ActionEditorSheet : BottomSheetDialogFragment() {
     }
 
     private fun renderUiModel(uiModel: EditorUiModel) {
+        customEditorHolder?.onDestroy()
         customUiContainer?.removeAllViews()
         genericInputsContainer?.removeAllViews()
         editorActionsContainer?.removeAllViews()

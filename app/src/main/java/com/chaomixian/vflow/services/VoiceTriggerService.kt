@@ -1,6 +1,7 @@
 package com.chaomixian.vflow.services
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -36,6 +37,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+
+@SuppressLint("InlinedApi")
+internal fun voiceTriggerForegroundServiceType(sdkInt: Int): Int {
+    return if (sdkInt >= Build.VERSION_CODES.R) {
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    } else {
+        0
+    }
+}
 
 class VoiceTriggerService : Service() {
     companion object {
@@ -292,7 +302,7 @@ class VoiceTriggerService : Service() {
                 this,
                 NOTIFICATION_ID,
                 createNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                voiceTriggerForegroundServiceType(Build.VERSION.SDK_INT)
             )
             true
         } catch (t: Throwable) {

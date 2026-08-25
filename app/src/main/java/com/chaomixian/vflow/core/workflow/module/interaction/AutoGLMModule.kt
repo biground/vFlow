@@ -20,6 +20,7 @@ import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.services.ShellManager
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 import com.chaomixian.vflow.ui.overlay.AgentOverlayManager
+import com.chaomixian.vflow.ui.overlay.AgentOverlayStoppedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -37,11 +38,13 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
+
+internal fun resolveAutoGlmActionFeedback(actionName: String, actionResult: String?): String =
+    actionResult ?: "Failed: Action '$actionName' was not executed."
 
 class AutoGLMModule : BaseModule() {
     companion object {
@@ -160,29 +163,33 @@ class AutoGLMModule : BaseModule() {
 
         if (apiKey.isBlank()) return ExecutionResult.Failure("配置错误", "API Key 不能为空")
 
-        // 虚拟屏幕逻辑
-        var targetDisplayId = 0
-        if (displayMode == DISPLAY_MODE_VIRTUAL) {
-            if (!ShellManager.isShizukuActive(context.applicationContext)) {
-                return ExecutionResult.Failure("权限不足", "使用虚拟屏幕需要 Shizuku 权限。")
-            }
-            onProgress(ProgressUpdate("正在创建虚拟屏幕..."))
-            targetDisplayId = VirtualDisplayManager.startHeadlessSession()
-            if (targetDisplayId < 0) {
-                return ExecutionResult.Failure("环境错误", "虚拟屏幕创建失败。")
-            }
-            context.setVariable("_target_display_id", VObjectFactory.from(targetDisplayId))
-            VirtualDisplayManager.getCurrentSessionSize()?.let { (width, height) ->
-                context.setVariable("_target_display_width", VObjectFactory.from(width))
-                context.setVariable("_target_display_height", VObjectFactory.from(height))
-            }
-            DebugLogger.i("AutoGLM", "AutoGLM 将运行在 Display ID: $targetDisplayId")
+        if (displayMode == DISPLAY_MODE_VIRTUAL && !ShellManager.isShizukuActive(context.applicationContext)) {
+            return ExecutionResult.Failure("权限不足", "使用虚拟屏幕需要 Shizuku 权限。")
         }
 
         val overlayManager = AgentOverlayManager(context.applicationContext)
-        withContext(Dispatchers.Main) { overlayManager.show() }
+        var ownsVirtualDisplaySession = false
 
         try {
+            // 虚拟屏幕逻辑
+            var targetDisplayId = 0
+            if (displayMode == DISPLAY_MODE_VIRTUAL) {
+                onProgress(ProgressUpdate("正在创建虚拟屏幕..."))
+                ownsVirtualDisplaySession = true
+                targetDisplayId = VirtualDisplayManager.startHeadlessSession()
+                if (targetDisplayId < 0) {
+                    return ExecutionResult.Failure("环境错误", "虚拟屏幕创建失败。")
+                }
+                context.setVariable("_target_display_id", VObjectFactory.from(targetDisplayId))
+                VirtualDisplayManager.getCurrentSessionSize()?.let { (width, height) ->
+                    context.setVariable("_target_display_width", VObjectFactory.from(width))
+                    context.setVariable("_target_display_height", VObjectFactory.from(height))
+                }
+                DebugLogger.i("AutoGLM", "AutoGLM 将运行在 Display ID: $targetDisplayId")
+            }
+
+            withContext(Dispatchers.Main) { overlayManager.show() }
+
             val agentTools = AgentTools(context)
             val client = OkHttpClient.Builder()
                 .connectTimeout(60, TimeUnit.SECONDS)
@@ -288,7 +295,7 @@ class AutoGLMModule : BaseModule() {
             }
 
             while (currentStep < maxSteps) {
-                try { overlayManager.awaitState() } catch (e: CancellationException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
+                try { overlayManager.awaitState() } catch (e: AgentOverlayStoppedException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
 
                 overlayManager.updateStatus("分析屏幕...", "准备截屏")
                 onProgress(ProgressUpdate("步骤 ${currentStep + 1}/$maxSteps: 观察中..."))
@@ -342,7 +349,7 @@ class AutoGLMModule : BaseModule() {
                 val choice = responseJson.getJSONArray("choices").getJSONObject(0)
                 val message = choice.getJSONObject("message")
                 val content = message.optString("content", "")
-                DebugLogger.d("AutoGLM: ", content)
+                DebugLogger.d("AutoGLM: ", "content_length=${content.length}")
 
                 // 清理历史图片消息
                 if (messages.length() > 0) {
@@ -379,7 +386,7 @@ class AutoGLMModule : BaseModule() {
                         if (answer.count { it == '(' } > answer.count { it == ')' }) {
                             answer += ")"
                         }
-                        DebugLogger.w("AutoGLM", "未找到标准 XML 标签，通过正则回退提取到指令: $answer")
+                        DebugLogger.w("AutoGLM", "未找到标准 XML 标签，通过正则回退提取到指令，answer_length=${answer.length}")
                     }
                 }
 
@@ -387,15 +394,14 @@ class AutoGLMModule : BaseModule() {
 
                 if (answer.isNotEmpty()) {
                     errorCount = 0
-                    onProgress(ProgressUpdate("指令: $answer"))
-                    DebugLogger.d("AutoGLM", "Answer: $answer")
-
                     val command = parseCommand(answer)
-                    val actionName = command["action"] ?: "unknown"
+                    val actionName = command["action"] as? String ?: "unknown"
+                    onProgress(ProgressUpdate("执行: $actionName"))
+                    DebugLogger.d("AutoGLM", "Answer: name=$actionName, answer_length=${answer.length}")
 
                     overlayManager.updateStatus(null, "执行: $actionName")
 
-                    var actionFeedback = "Action '$actionName' executed."
+                    var actionFeedback: String? = null
 
                     when (actionName) {
                         "Tap" -> {
@@ -406,17 +412,17 @@ class AutoGLMModule : BaseModule() {
                                 if (normX != null && normY != null) {
                                     val realX = (normX / 999.0 * screenWidth).toInt()
                                     val realY = (normY / 999.0 * screenHeight).toInt()
-                                    agentTools.clickPoint(realX, realY)
+                                    actionFeedback = agentTools.clickPoint(realX, realY)
                                 }
                             }
                         }
                         "Type", "Type_Name" -> { // 处理 Type 和 Type_Name
                             val text = command["text"] as? String ?: ""
-                            agentTools.inputText(text)
+                            actionFeedback = agentTools.inputText(text)
                         }
                         "Launch" -> {
                             val app = command["app"] as? String ?: ""
-                            agentTools.launchApp(app)
+                            actionFeedback = agentTools.launchApp(app)
                         }
                         "Swipe" -> {
                             val start = command["start"] as? List<*>
@@ -450,7 +456,7 @@ class AutoGLMModule : BaseModule() {
                                 if (normX != null && normY != null) {
                                     val realX = (normX / 999.0 * screenWidth).toInt()
                                     val realY = (normY / 999.0 * screenHeight).toInt()
-                                    agentTools.doubleTap(realX, realY)
+                                    actionFeedback = agentTools.doubleTap(realX, realY)
                                 }
                             }
                         }
@@ -462,18 +468,18 @@ class AutoGLMModule : BaseModule() {
                                 if (normX != null && normY != null) {
                                     val realX = (normX / 999.0 * screenWidth).toInt()
                                     val realY = (normY / 999.0 * screenHeight).toInt()
-                                    agentTools.longPress(realX, realY)
+                                    actionFeedback = agentTools.longPress(realX, realY)
                                 }
                             }
                         }
                         "Note" -> {
                             val msg = command["message"] as? String ?: ""
-                            DebugLogger.i("AutoGLM", "Note recorded: $msg")
+                            DebugLogger.i("AutoGLM", "Note recorded: message_length=${msg.length}")
                             actionFeedback = "Note saved locally."
                         }
                         "Call_API" -> {
                             val instr = command["instruction"] as? String ?: ""
-                            DebugLogger.i("AutoGLM", "Internal Call_API: $instr")
+                            DebugLogger.i("AutoGLM", "Internal Call_API: instruction_length=${instr.length}")
                             actionFeedback = "Sub-task '$instr' processed (simulated)."
                         }
                         "Interact" -> {
@@ -490,12 +496,12 @@ class AutoGLMModule : BaseModule() {
                             agentTools.wait(10)
                             actionFeedback = "Paused 10s for manual takeover."
                         }
-                        "Back" -> agentTools.pressKey("back")
-                        "Home" -> agentTools.pressKey("home")
+                        "Back" -> actionFeedback = agentTools.pressKey("back")
+                        "Home" -> actionFeedback = agentTools.pressKey("home")
                         "Wait" -> {
                             val durationStr = command["duration"] as? String ?: "5"
                             val sec = durationStr.filter { it.isDigit() }.toIntOrNull() ?: 5
-                            agentTools.wait(sec)
+                            actionFeedback = agentTools.wait(sec)
                         }
                         "finish" -> {
                             val msg = command["message"] as? String ?: "Done"
@@ -503,6 +509,7 @@ class AutoGLMModule : BaseModule() {
                                 "result" to VString(msg),
                                 "success" to VBoolean(true)
                             ))
+                            actionFeedback = "Action '$actionName' executed."
                         }
                         else -> {
                             if (answer.startsWith("finish")) {
@@ -511,18 +518,19 @@ class AutoGLMModule : BaseModule() {
                                     "result" to VString(msg),
                                     "success" to VBoolean(true)
                                 ))
+                                actionFeedback = "Action '$actionName' executed."
                             }
                         }
                     }
 
                     messages.put(JSONObject().apply {
                         put("role", "user")
-                        put("content", "Action '$actionName' executed.")
+                        put("content", resolveAutoGlmActionFeedback(actionName, actionFeedback))
                     })
 
                 } else {
                     errorCount++
-                    DebugLogger.w("AutoGLM", "未找到指令，AI 回复: $content")
+                    DebugLogger.w("AutoGLM", "未找到指令，content_length=${content.length}")
                     if (errorCount >= 3) return ExecutionResult.Failure("AI 响应异常", "连续 3 次未输出有效指令。AI 最后回复: $content")
                     messages.put(JSONObject().apply {
                         put("role", "user")
@@ -545,12 +553,13 @@ class AutoGLMModule : BaseModule() {
             // 销毁前清理虚拟屏幕上的应用
             // 现在 variables 是 Map<String, VObject>，使用 getVariableAsInt 获取
             val targetDisplayId = context.getVariableAsInt("_target_display_id") ?: 0
-            if (targetDisplayId > 0) {
+            if (ownsVirtualDisplaySession) {
                 withContext(NonCancellable) {
-                    // 先杀应用，防止跳回主屏
-                    AgentUtils.killTopAppOnDisplay(context.applicationContext, targetDisplayId)
-                    // 再释放屏幕
-                    DebugLogger.i("AutoGLM", "释放虚拟屏幕...")
+                    if (targetDisplayId > 0) {
+                        // 先杀应用，防止跳回主屏
+                        AgentUtils.killTopAppOnDisplay(context.applicationContext, targetDisplayId)
+                        DebugLogger.i("AutoGLM", "释放虚拟屏幕...")
+                    }
                     VirtualDisplayManager.release()
                 }
             }
@@ -664,7 +673,7 @@ class AutoGLMModule : BaseModule() {
                             if (response.isSuccessful && str != null) {
                                 continuation.resume(JSONObject(str))
                             } else {
-                                DebugLogger.e("AutoGLM", "LLM API Error: Code=${response.code}, Msg=${response.message}, Body=$str")
+                                DebugLogger.e("AutoGLM", "LLM API Error: Code=${response.code}, Msg=${response.message}, body_length=${str?.length ?: 0}")
                                 continuation.resume(null)
                             }
                         } catch (e: Exception) {

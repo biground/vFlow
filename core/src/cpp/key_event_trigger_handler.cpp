@@ -442,7 +442,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    if (!c && !d && !l && !p && !s) c = d = l = true;
+    if (!t && !c && !d && !l && !p && !s) c = d = l = true;
 
     // 设置信号处理
     signal(SIGTERM, signal_handler);

@@ -104,7 +104,7 @@ class ScaleImageModule : BaseModule() {
             )
         val scalePercent = context.getVariableAsNumber("scale_percent")?.toFloat() ?: 100f
 
-        if (scalePercent <= 0f) {
+        if (!isValidImageScalePercent(scalePercent)) {
             return ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_file_scale_image_param_error),
                 appContext.getString(R.string.error_vflow_file_scale_image_invalid_scale)
@@ -135,15 +135,16 @@ class ScaleImageModule : BaseModule() {
             onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_file_scale_image_saving)))
             val outputFile = File(context.workDir, "scaled_${UUID.randomUUID()}.png")
             FileOutputStream(outputFile).use {
-                scaledBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                requireSuccessfulImageCompression(
+                    scaledBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                )
             }
 
-            if (scaledBitmap != originalBitmap) {
-                scaledBitmap.recycle()
-            }
+            recycleTransformedBitmap(originalBitmap, scaledBitmap)
 
             ExecutionResult.Success(mapOf("image" to VImage(Uri.fromFile(outputFile).toString())))
         } catch (e: Exception) {
+            rethrowImageModuleCancellation(e)
             ExecutionResult.Failure(
                 appContext.getString(R.string.error_vflow_file_scale_image_exception_title),
                 e.localizedMessage ?: appContext.getString(R.string.error_vflow_file_scale_image_exception)

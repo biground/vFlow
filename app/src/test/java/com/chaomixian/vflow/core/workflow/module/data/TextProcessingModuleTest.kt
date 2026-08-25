@@ -6,6 +6,8 @@ import com.chaomixian.vflow.core.execution.ExecutionServices
 import com.chaomixian.vflow.core.module.ExecutionResult
 import com.chaomixian.vflow.core.types.VObjectFactory
 import com.chaomixian.vflow.core.types.basic.VList
+import com.chaomixian.vflow.core.types.basic.VNumber
+import com.chaomixian.vflow.core.types.basic.VString
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,6 +16,36 @@ import java.io.File
 import java.util.Stack
 
 class TextProcessingModuleTest {
+
+    @Test
+    fun executeJoin_acceptsVListAndUsesElementTextValues() = runBlocking {
+        val module = TextProcessingModule()
+        val context = ExecutionContext(
+            applicationContext = ContextWrapper(null),
+            variables = mutableMapOf(
+                "operation" to VObjectFactory.from(TextProcessingModule.OP_JOIN),
+                "join_prefix" to VObjectFactory.from("["),
+                "join_list" to VList(listOf(VString("alpha"), VNumber(2))),
+                "join_delimiter" to VObjectFactory.from("|"),
+                "join_suffix" to VObjectFactory.from("]")
+            ),
+            magicVariables = mutableMapOf(),
+            services = ExecutionServices(),
+            allSteps = emptyList(),
+            currentStepIndex = 0,
+            stepOutputs = mutableMapOf(),
+            loopStack = Stack(),
+            namedVariables = mutableMapOf(),
+            workDir = File("build/test-workdir")
+        )
+
+        val attempt = runCatching { module.execute(context) { } }
+        val result = attempt.getOrNull()
+
+        assertTrue("Expected join success but got ${attempt.exceptionOrNull() ?: result}", result is ExecutionResult.Success)
+        val output = (result as ExecutionResult.Success).outputs["result_text"] as VString
+        assertEquals("[alpha|2]", output.raw)
+    }
 
     @Test
     fun executeRegex_returnsFullMatchWhenGroupIsZero() = runBlocking {

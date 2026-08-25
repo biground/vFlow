@@ -11,9 +11,61 @@ import com.chaomixian.vflow.core.types.VTypeRegistry
 import com.chaomixian.vflow.core.types.basic.*
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+internal fun rethrowOperitCancellation(error: Exception) {
+    if (error is CancellationException) throw error
+}
+
+internal fun resolveOperitRequestId(
+    configuredRequestId: String,
+    waitForResult: Boolean,
+    createRequestId: () -> String = { UUID.randomUUID().toString() }
+): String = when {
+    configuredRequestId.isNotBlank() -> configuredRequestId
+    waitForResult -> createRequestId()
+    else -> configuredRequestId
+}
+
+internal fun matchesOperitResultRequestId(expectedRequestId: String, resultRequestId: String): Boolean =
+    expectedRequestId == resultRequestId
+
+internal class OperitTimeoutHandle(
+    onTimeout: () -> Unit,
+    private val removeCallback: (Runnable) -> Unit
+) {
+    val callback = Runnable { onTimeout() }
+
+    fun cancel() = removeCallback(callback)
+}
+
+internal class OperitReceiverCleanup {
+    private val cleaned = AtomicBoolean(false)
+
+    fun clean(action: () -> Unit) {
+        if (cleaned.compareAndSet(false, true)) action()
+    }
+}
+
+internal suspend fun <T> awaitOperitResultAfterReceiverRegistration(
+    waitForResult: suspend () -> T,
+    sendRequest: suspend () -> Unit
+): T = coroutineScope {
+    val result = async(start = CoroutineStart.UNDISPATCHED) { waitForResult() }
+    if (result.isCancelled) return@coroutineScope result.await()
+    coroutineContext.ensureActive()
+    sendRequest()
+    result.await()
+}
 
 /**
  * Operit 模块 - 用于与 Operit AI 助手应用交互
@@ -245,7 +297,7 @@ class OperitModule : BaseModule() {
             return ExecutionResult.Failure("参数错误", "消息内容不能为空")
         }
 
-        val requestId = VariableResolver.resolve(
+        val configuredRequestId = VariableResolver.resolve(
             execContext.getVariableAsString("request_id", ""),
             execContext
         )
@@ -263,6 +315,7 @@ class OperitModule : BaseModule() {
         val stopAfter = execContext.getVariableAsBoolean("stop_after") ?: false
         val waitForResult = execContext.getVariableAsBoolean("wait_for_result") ?: true
         val timeoutMs = execContext.getVariableAsLong("timeout_ms") ?: 30000L
+        val requestId = resolveOperitRequestId(configuredRequestId, waitForResult)
 
         onProgress(ProgressUpdate("正在发送消息到 Operit..."))
 
@@ -297,16 +350,18 @@ class OperitModule : BaseModule() {
             putExtra("reply_package", appContext.packageName)
         }
 
-        return try {
-            // 发送广播
+        val sendRequest: suspend () -> Unit = {
             appContext.sendBroadcast(intent)
-            DebugLogger.i("OperitModule", "已发送 EXTERNAL_CHAT 广播: message=$message, request_id=$requestId")
-
+            DebugLogger.i("OperitModule", "已发送 EXTERNAL_CHAT 广播: message_length=${message.length}, request_id=$requestId")
             onProgress(ProgressUpdate("消息已发送"))
+        }
 
+        return try {
             if (waitForResult) {
-                // 等待结果回传
-                val result = waitForResult(requestId, timeoutMs)
+                val result = awaitOperitResultAfterReceiverRegistration(
+                    waitForResult = { waitForResult(requestId, timeoutMs) },
+                    sendRequest = sendRequest
+                )
                 if (result != null) {
                     if (result.success) {
                         ExecutionResult.Success(mapOf(
@@ -333,6 +388,7 @@ class OperitModule : BaseModule() {
                 }
             } else {
                 // 不等待结果，直接返回成功
+                sendRequest()
                 ExecutionResult.Success(mapOf(
                     "success" to VBoolean(true),
                     "ai_response" to VString(""),
@@ -341,6 +397,7 @@ class OperitModule : BaseModule() {
                 ))
             }
         } catch (e: Exception) {
+            rethrowOperitCancellation(e)
             DebugLogger.e("OperitModule", "发送消息失败", e)
             ExecutionResult.Failure("发送失败", "发送广播失败: ${e.message}")
         }
@@ -377,7 +434,7 @@ class OperitModule : BaseModule() {
 
             // 添加 extras
             extrasMap.forEach { (key, value) ->
-                when (val strVal = value.toString()) {
+                when (val strVal = value.asString()) {
                     "true" -> putExtra(key, true)
                     "false" -> putExtra(key, false)
                     else -> {
@@ -392,7 +449,7 @@ class OperitModule : BaseModule() {
         return try {
             // 发送显式广播
             appContext.sendBroadcast(intent)
-            DebugLogger.i("OperitModule", "已触发工作流: action=$workflowAction, extras=$extrasMap")
+            DebugLogger.i("OperitModule", "已触发工作流: action=$workflowAction, extras_count=${extrasMap.size}")
 
             onProgress(ProgressUpdate("工作流已触发"))
             ExecutionResult.Success(mapOf(
@@ -413,13 +470,15 @@ class OperitModule : BaseModule() {
      */
     private suspend fun waitForResult(requestId: String, timeoutMs: Long): OperitResult? {
         return suspendCancellableCoroutine { continuation ->
+            val receiverCleanup = OperitReceiverCleanup()
+            lateinit var timeout: OperitTimeoutHandle
             val receiver = object : android.content.BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
                     if (intent?.action == ACTION_EXTERNAL_CHAT_RESULT) {
                         val resultRequestId = intent.getStringExtra("request_id") ?: ""
 
                         // 匹配请求ID
-                        if (requestId.isBlank() || resultRequestId == requestId) {
+                        if (matchesOperitResultRequestId(requestId, resultRequestId)) {
                             val success = intent.getBooleanExtra("success", false)
                             val chatId = intent.getStringExtra("chat_id")
                             val aiResponse = intent.getStringExtra("ai_response")
@@ -431,10 +490,13 @@ class OperitModule : BaseModule() {
                             )
 
                             // 取消注册并恢复协程
-                            try {
-                                context?.unregisterReceiver(this)
-                            } catch (e: Exception) {
-                                DebugLogger.w("OperitModule", "取消注册receiver失败", e)
+                            timeout.cancel()
+                            receiverCleanup.clean {
+                                try {
+                                    context?.unregisterReceiver(this)
+                                } catch (e: Exception) {
+                                    DebugLogger.w("OperitModule", "取消注册receiver失败", e)
+                                }
                             }
 
                                     val result = OperitResult(
@@ -459,26 +521,37 @@ class OperitModule : BaseModule() {
                 } else {
                     0
                 }
+                val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                timeout = OperitTimeoutHandle(
+                    onTimeout = {
+                        receiverCleanup.clean {
+                            try {
+                                appContext.unregisterReceiver(receiver)
+                            } catch (e: Exception) {
+                                DebugLogger.w("OperitModule", "取消注册receiver失败(超时)", e)
+                            }
+                        }
+                        if (continuation.isActive) {
+                            continuation.resume(null)
+                        }
+                    },
+                    removeCallback = timeoutHandler::removeCallbacks
+                )
+
                 appContext.registerReceiver(receiver, filter, flags)
 
                 // 设置超时
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    try {
-                        appContext.unregisterReceiver(receiver)
-                    } catch (e: Exception) {
-                        DebugLogger.w("OperitModule", "取消注册receiver失败(超时)", e)
-                    }
-                    if (continuation.isActive) {
-                        continuation.resume(null)
-                    }
-                }, timeoutMs)
+                timeoutHandler.postDelayed(timeout.callback, timeoutMs)
 
                 // 当协程被取消时，取消注册
                 continuation.invokeOnCancellation {
-                    try {
-                        appContext.unregisterReceiver(receiver)
-                    } catch (e: Exception) {
-                        DebugLogger.w("OperitModule", "取消注册receiver失败(取消)", e)
+                    timeout.cancel()
+                    receiverCleanup.clean {
+                        try {
+                            appContext.unregisterReceiver(receiver)
+                        } catch (e: Exception) {
+                            DebugLogger.w("OperitModule", "取消注册receiver失败(取消)", e)
+                        }
                     }
                 }
             } catch (e: Exception) {

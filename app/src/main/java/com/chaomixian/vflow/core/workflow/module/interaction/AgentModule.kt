@@ -21,6 +21,7 @@ import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.services.ShellManager
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 import com.chaomixian.vflow.ui.overlay.AgentOverlayManager
+import com.chaomixian.vflow.ui.overlay.AgentOverlayStoppedException
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,10 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import java.util.concurrent.CancellationException
+
+internal fun rethrowAgentCancellation(error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+}
 
 internal fun parseAgentToolArguments(argsStr: String): Map<String, Any?> {
     val root = runCatching { JsonParser.parseString(argsStr) }.getOrNull() ?: return emptyMap()
@@ -130,7 +134,7 @@ class AgentModule : BaseModule() {
                 "Custom" to PROVIDER_CUSTOM
             )
         ),
-        InputDefinition("base_url", "Base URL", ParameterType.STRING, "https://dashscope.aliyuncs.com/compatible-mode/v1", nameStringRes = R.string.param_vflow_ai_agent_base_url_name),
+        InputDefinition("base_url", "Base URL", ParameterType.STRING, "https://open.bigmodel.cn/api/paas/v4", nameStringRes = R.string.param_vflow_ai_agent_base_url_name),
         InputDefinition("api_key", "API Key", ParameterType.STRING, "", nameStringRes = R.string.param_vflow_ai_agent_api_key_name),
         InputDefinition("model", "模型", ParameterType.STRING, "glm-4.6v-flash", nameStringRes = R.string.param_vflow_ai_agent_model_name),
         InputDefinition("instruction", "指令", ParameterType.STRING, "", acceptsMagicVariable = true, supportsRichText = true, nameStringRes = R.string.agent_instruction_label),
@@ -213,33 +217,37 @@ class AgentModule : BaseModule() {
 
         if (apiKey.isBlank()) return ExecutionResult.Failure("配置错误", "API Key 不能为空")
 
-        // 虚拟屏幕逻辑
-        var targetDisplayId = 0
-        if (displayMode == DISPLAY_MODE_VIRTUAL) {
-            if (!ShellManager.isShizukuActive(context.applicationContext)) {
-                return ExecutionResult.Failure("权限不足", "使用虚拟屏幕需要 Shizuku 权限。")
-            }
-            onProgress(ProgressUpdate("正在创建虚拟屏幕..."))
-            targetDisplayId = VirtualDisplayManager.startHeadlessSession()
-            if (targetDisplayId < 0) {
-                return ExecutionResult.Failure("环境错误", "虚拟屏幕创建失败。")
-            }
-            // 将 displayId 注入到变量中，供 AgentTools 和 AgentUtils 使用
-            context.setVariable("_target_display_id", VObjectFactory.from(targetDisplayId))
-            VirtualDisplayManager.getCurrentSessionSize()?.let { (width, height) ->
-                context.setVariable("_target_display_width", VObjectFactory.from(width))
-                context.setVariable("_target_display_height", VObjectFactory.from(height))
-            }
-            DebugLogger.i("AgentModule", "Agent 将运行在 Display ID: $targetDisplayId")
+        if (displayMode == DISPLAY_MODE_VIRTUAL && !ShellManager.isShizukuActive(context.applicationContext)) {
+            return ExecutionResult.Failure("权限不足", "使用虚拟屏幕需要 Shizuku 权限。")
         }
 
-        // 初始化悬浮窗
         val overlayManager = AgentOverlayManager(context.applicationContext)
-        withContext(Dispatchers.Main) {
-            overlayManager.show()
-        }
+        var ownsVirtualDisplaySession = false
 
         try {
+            // 虚拟屏幕逻辑
+            var targetDisplayId = 0
+            if (displayMode == DISPLAY_MODE_VIRTUAL) {
+                onProgress(ProgressUpdate("正在创建虚拟屏幕..."))
+                ownsVirtualDisplaySession = true
+                targetDisplayId = VirtualDisplayManager.startHeadlessSession()
+                if (targetDisplayId < 0) {
+                    return ExecutionResult.Failure("环境错误", "虚拟屏幕创建失败。")
+                }
+                // 将 displayId 注入到变量中，供 AgentTools 和 AgentUtils 使用
+                context.setVariable("_target_display_id", VObjectFactory.from(targetDisplayId))
+                VirtualDisplayManager.getCurrentSessionSize()?.let { (width, height) ->
+                    context.setVariable("_target_display_width", VObjectFactory.from(width))
+                    context.setVariable("_target_display_height", VObjectFactory.from(height))
+                }
+                DebugLogger.i("AgentModule", "Agent 将运行在 Display ID: $targetDisplayId")
+            }
+
+            // 初始化悬浮窗
+            withContext(Dispatchers.Main) {
+                overlayManager.show()
+            }
+
             val agentTools = AgentTools(context)
             val client = OkHttpClient.Builder()
                 .connectTimeout(60, TimeUnit.SECONDS)
@@ -385,7 +393,7 @@ class AgentModule : BaseModule() {
                 // 在每一步开始前，检查是否暂停或被取消
                 try {
                     overlayManager.awaitState()
-                } catch (e: CancellationException) {
+                } catch (e: AgentOverlayStoppedException) {
                     // 如果是用户点击悬浮窗的“结束”，会抛出异常
                     return ExecutionResult.Failure("任务取消", "用户手动停止了任务。")
                 }
@@ -458,7 +466,7 @@ class AgentModule : BaseModule() {
                 }
 
                 // 再次检查暂停状态（因为截图和思考可能耗时）
-                try { overlayManager.awaitState() } catch (e: CancellationException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
+                try { overlayManager.awaitState() } catch (e: AgentOverlayStoppedException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
 
                 val responseJson = callLLM(client, baseUrl, apiKey, requestBody)
 
@@ -473,7 +481,7 @@ class AgentModule : BaseModule() {
 
                 val content = message.optString("content", "")
                 if (content.isNotEmpty()) {
-                    DebugLogger.d("AgentModule", "AI Output: $content")
+                    DebugLogger.d("AgentModule", "AI Output: content_length=${content.length}")
                     val thoughtDisplay = if (content.contains("<think>")) {
                         content.substringAfter("<think>").substringBefore("</think>").trim()
                     } else {
@@ -522,7 +530,7 @@ class AgentModule : BaseModule() {
                             }
                             overlayManager.updateStatus(null, actionDisplay)
 
-                            try { overlayManager.awaitState() } catch (e: CancellationException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
+                            try { overlayManager.awaitState() } catch (e: AgentOverlayStoppedException) { return ExecutionResult.Failure("任务取消", "用户手动停止了任务。") }
 
                             // 死循环检测
                             val currentAction = LastAction(name, argsStr)
@@ -539,7 +547,7 @@ class AgentModule : BaseModule() {
                                 onProgress(ProgressUpdate("检测到操作卡死，强制AI换策略"))
                             } else {
                                 onProgress(ProgressUpdate("执行: $name"))
-                                DebugLogger.d("AgentModule", "Calling tool: $name args: $args")
+                                DebugLogger.d("AgentModule", "Calling tool: $name args_length=${argsStr.length}")
 
                                 if (name == "finish_task") {
                                     val res = args["result"]?.toString() ?: "Done"
@@ -575,6 +583,7 @@ class AgentModule : BaseModule() {
                             if (taskResult != null) break
 
                         } catch (e: Exception) {
+                            rethrowAgentCancellation(e)
                             DebugLogger.e("AgentModule", "Error parsing/executing tool call", e)
                             // 反馈错误给 AI，不崩溃
                             messages.put(JSONObject().apply {
@@ -616,10 +625,12 @@ class AgentModule : BaseModule() {
             // 销毁前清理虚拟屏幕上的应用
             // 现在 variables 是 Map<String, VObject>，使用 getVariableAsInt 获取
             val targetDisplayId = context.getVariableAsInt("_target_display_id") ?: 0
-            if (targetDisplayId > 0) {
+            if (ownsVirtualDisplaySession) {
                 withContext(NonCancellable) {
-                    AgentUtils.killTopAppOnDisplay(context.applicationContext, targetDisplayId)
-                    DebugLogger.i(TAG, "释放虚拟屏幕...")
+                    if (targetDisplayId > 0) {
+                        AgentUtils.killTopAppOnDisplay(context.applicationContext, targetDisplayId)
+                        DebugLogger.i(TAG, "释放虚拟屏幕...")
+                    }
                     VirtualDisplayManager.release()
                 }
             }
@@ -670,7 +681,7 @@ class AgentModule : BaseModule() {
                                 if (response.isSuccessful && str != null) {
                                     continuation.resume(JSONObject(str))
                                 } else {
-                                    DebugLogger.e("AgentModule", "LLM Error: ${response.code} $str")
+                                    DebugLogger.e("AgentModule", "LLM Error: status=${response.code} body_length=${str?.length ?: 0}")
                                     continuation.resume(null)
                                 }
                             }

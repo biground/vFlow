@@ -278,7 +278,8 @@ class WebhookPushModule : BaseModule() {
                         }
                     )
                 }
-                if (url.toHttpUrlOrNull() == null) {
+                val requestUrl = url.toHttpUrlOrNull()
+                if (requestUrl == null) {
                     return@withContext ExecutionResult.Failure(
                         appContext.getString(R.string.error_vflow_network_webhook_push_param_error),
                         appContext.getString(R.string.error_vflow_network_webhook_push_invalid_url)
@@ -309,13 +310,13 @@ class WebhookPushModule : BaseModule() {
                     proxyAddress
                 ).build()
 
-                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_webhook_push_sending, method, url)))
-                val requestBuilder = Request.Builder().url(url)
+                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_webhook_push_sending, method, summarizeNetworkEndpoint(requestUrl))))
+                val requestBuilder = Request.Builder().url(requestUrl)
                 parsedHeaders.headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
                 requestBuilder.method(method, requestBody)
 
-                val response = client.newCall(requestBuilder.build()).execute()
-                val responseBody = response.body?.string().orEmpty()
+                val response = client.newCall(requestBuilder.build()).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
                 if (!response.isSuccessful) {
                     return@withContext ExecutionResult.Failure(
                         appContext.getString(R.string.error_vflow_network_webhook_push_failed),
@@ -343,6 +344,7 @@ class WebhookPushModule : BaseModule() {
                     e.message ?: appContext.getString(R.string.error_vflow_network_webhook_push_unknown_error)
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_webhook_push_execution_failed),
                     e.localizedMessage ?: appContext.getString(R.string.error_vflow_network_webhook_push_unknown_error)

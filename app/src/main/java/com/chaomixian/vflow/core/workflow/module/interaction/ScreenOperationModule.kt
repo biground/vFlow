@@ -19,6 +19,7 @@ import com.chaomixian.vflow.core.types.basic.VString
 import com.chaomixian.vflow.core.types.basic.VNumber
 import com.chaomixian.vflow.core.types.complex.VCoordinate
 import com.chaomixian.vflow.core.types.complex.VScreenElement
+import com.chaomixian.vflow.core.utils.dispatchGestureAndAwait
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import com.chaomixian.vflow.permissions.Permission
 import com.chaomixian.vflow.permissions.PermissionManager
@@ -27,7 +28,6 @@ import com.chaomixian.vflow.services.ScreenOperationPointerOverlay
 import com.chaomixian.vflow.services.ShellManager
 import com.chaomixian.vflow.services.UiInspectorService
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
-import kotlinx.coroutines.CompletableDeferred
 import java.util.regex.Pattern
 
 /**
@@ -340,11 +340,6 @@ class ScreenOperationModule : BaseModule() {
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
-        val deferred = CompletableDeferred<Boolean>()
-        service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-            override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-        }, null)
-        return deferred.await()
+        return service.dispatchGestureAndAwait(gesture)
     }
 }

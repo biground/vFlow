@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -30,35 +31,64 @@ object UpdateChecker {
      * 获取所有releases
      */
     suspend fun getAllReleases(): Result<List<GitHubRelease>> = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder()
-                .url(RELEASES_API)
-                .header("Accept", "application/vnd.github.v3+json")
-                .build()
+        fetchAllReleasePages(RELEASES_API, client)
+    }
 
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Result.failure(IOException("获取releases失败: ${response.code}"))
-                } else {
+    internal fun fetchAllReleasePages(
+        initialUrl: String,
+        httpClient: OkHttpClient
+    ): Result<List<GitHubRelease>> {
+        try {
+            val releases = mutableListOf<GitHubRelease>()
+            var nextUrl: String? = initialUrl.toHttpUrl().newBuilder()
+                .setQueryParameter("per_page", "100")
+                .build()
+                .toString()
+
+            while (true) {
+                val pageUrl = nextUrl ?: break
+                val request = Request.Builder()
+                    .url(pageUrl)
+                    .header("Accept", "application/vnd.github.v3+json")
+                    .build()
+
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return Result.failure(IOException("获取releases失败: ${response.code}"))
+                    }
+
                     val json = response.body?.string()
-                        ?: return@use Result.failure(IOException("响应体为空"))
+                        ?: return Result.failure(IOException("响应体为空"))
 
                     try {
-                        val releases = gson.fromJson<List<GitHubReleaseItem>>(
+                        val page = gson.fromJson<List<GitHubReleaseItem>>(
                             json,
                             object : TypeToken<List<GitHubReleaseItem>>() {}.type
                         )
-                        Result.success(releases.map { it.toGitHubRelease() })
+                        releases += page.map { it.toGitHubRelease() }
                     } catch (e: Exception) {
-                        Result.failure(IOException("解析releases失败: ${e.message}", e))
+                        return Result.failure(IOException("解析releases失败: ${e.message}", e))
                     }
+
+                    nextUrl = nextPageUrl(response.header("Link"))
                 }
             }
+
+            return Result.success(releases)
         } catch (e: IOException) {
-            Result.failure(e)
+            return Result.failure(e)
         } catch (e: Exception) {
-            Result.failure(IOException("网络请求失败: ${e.message}", e))
+            return Result.failure(IOException("网络请求失败: ${e.message}", e))
         }
+    }
+
+    private fun nextPageUrl(linkHeader: String?): String? {
+        return linkHeader
+            ?.split(',')
+            ?.firstOrNull { it.contains("rel=\"next\"") }
+            ?.substringBefore(';')
+            ?.trim()
+            ?.removeSurrounding("<", ">")
     }
 
     /**
@@ -129,19 +159,19 @@ object UpdateChecker {
  */
 private data class GitHubReleaseItem(
     val tag_name: String,
-    val name: String,
-    val body: String,
+    val name: String?,
+    val body: String?,
     val prerelease: Boolean,
-    val published_at: String,
+    val published_at: String?,
     val html_url: String
 ) {
     fun toGitHubRelease(): GitHubRelease {
         return GitHubRelease(
             tagName = tag_name,
-            name = name,
-            body = body,
+            name = name.orEmpty(),
+            body = body.orEmpty(),
             isPrerelease = prerelease,
-            publishedAt = published_at,
+            publishedAt = published_at.orEmpty(),
             htmlUrl = html_url
         )
     }

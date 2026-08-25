@@ -6,6 +6,7 @@ import com.chaomixian.vflow.core.execution.ExecutionServices
 import com.chaomixian.vflow.core.execution.LoopState
 import com.chaomixian.vflow.core.module.ExecutionResult
 import com.chaomixian.vflow.core.types.VObjectFactory
+import com.chaomixian.vflow.core.types.basic.VNumber
 import com.chaomixian.vflow.core.types.basic.VString
 import com.chaomixian.vflow.core.workflow.model.ActionStep
 import kotlinx.coroutines.runBlocking
@@ -33,6 +34,21 @@ class LoopModuleTest {
     }
 
     @Test
+    fun validate_rejectsNumericCountsThatCannotBeLosslesslyConvertedToLong() {
+        val acceptedCounts = listOf<Number>(2.5, Double.POSITIVE_INFINITY, 1e20).filter { count ->
+            LoopModule().validate(
+                ActionStep(
+                    moduleId = LOOP_START_ID,
+                    parameters = mapOf("count" to count)
+                ),
+                emptyList()
+            ).isValid
+        }
+
+        assertTrue("accepted=$acceptedCounts", acceptedCounts.isEmpty())
+    }
+
+    @Test
     fun execute_acceptsTextVariableContainingIntegerLikeDecimal() = runBlocking {
         val module = LoopModule()
         val context = ExecutionContext(
@@ -56,5 +72,31 @@ class LoopModuleTest {
         assertTrue((result as ExecutionResult.Signal).signal is com.chaomixian.vflow.core.module.ExecutionSignal.Loop)
         val loopState = context.loopStack.peek() as? LoopState.CountLoopState
         assertEquals(3L, loopState?.totalIterations)
+    }
+
+    @Test
+    fun execute_rejectsNumericCountsThatCannotBeLosslesslyConvertedToLong() = runBlocking {
+        val acceptedCounts = mutableListOf<Number>()
+        listOf<Number>(2.5, Double.POSITIVE_INFINITY, 1e20).forEach { count ->
+            val context = ExecutionContext(
+                applicationContext = ContextWrapper(null),
+                variables = mutableMapOf(),
+                magicVariables = mutableMapOf("count" to VNumber(count)),
+                services = ExecutionServices(),
+                allSteps = emptyList(),
+                currentStepIndex = 0,
+                stepOutputs = mutableMapOf(),
+                loopStack = Stack(),
+                namedVariables = mutableMapOf(),
+                workDir = File("build/test-workdir")
+            )
+
+            val result = LoopModule().execute(context) { }
+
+            if (result !is ExecutionResult.Failure || context.loopStack.isNotEmpty()) {
+                acceptedCounts += count
+            }
+        }
+        assertTrue("accepted=$acceptedCounts", acceptedCounts.isEmpty())
     }
 }

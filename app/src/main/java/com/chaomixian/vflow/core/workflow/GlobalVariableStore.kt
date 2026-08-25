@@ -44,6 +44,7 @@ object GlobalVariableStore {
         return getAll(context)[key] ?: VObjectFactory.from(null)
     }
 
+    @Synchronized
     fun put(context: Context, key: String, value: Any?) {
         val current = getAll(context).toMutableMap()
         val oldValue = current[key] ?: VNull
@@ -56,6 +57,7 @@ object GlobalVariableStore {
         notifyChanged(GlobalVariableChangeEvent(key, oldValue, newValue))
     }
 
+    @Synchronized
     fun remove(context: Context, key: String) {
         val current = getAll(context).toMutableMap()
         val oldValue = current.remove(key)
@@ -65,6 +67,7 @@ object GlobalVariableStore {
         }
     }
 
+    @Synchronized
     fun replaceAll(context: Context, values: Map<String, VObject>) {
         val oldValues = getAll(context)
         save(context, values)

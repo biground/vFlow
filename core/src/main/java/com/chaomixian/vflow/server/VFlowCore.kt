@@ -20,6 +20,28 @@ import java.net.Socket
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
+internal data class ProcessCommandResult(
+    val exitCode: Int,
+    val output: String
+)
+
+internal fun isProcessAlive(
+    packageName: String,
+    runCommand: (List<String>) -> ProcessCommandResult = ::runProcessCommand
+): Boolean {
+    val pidof = runCatching { runCommand(listOf("pidof", "-s", packageName)) }.getOrNull()
+    if (pidof?.exitCode == 0 && pidof.output.isNotBlank()) return true
+
+    val processList = runCatching { runCommand(listOf("ps")) }.getOrNull() ?: return false
+    return processList.exitCode == 0 && processList.output.contains(packageName)
+}
+
+private fun runProcessCommand(command: List<String>): ProcessCommandResult {
+    val process = ProcessBuilder(command).redirectErrorStream(true).start()
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    return ProcessCommandResult(process.waitFor(), output)
+}
+
 /**
  * vFlow Core 入口
  */
@@ -480,7 +502,7 @@ object VFlowCore {
                 }
 
                 // 检查 App 进程是否存活
-                val isAppAlive = isAppProcessAlive(packageName)
+                val isAppAlive = isProcessAlive(packageName)
 
                 if (!isAppAlive) {
                     println("⚠️ App Watcher: App process not found, attempting to restart...")
@@ -503,32 +525,6 @@ object VFlowCore {
                 }
             }
         }.apply { start() }
-    }
-
-    /**
-     * 检查 App 进程是否存活
-     */
-    private fun isAppProcessAlive(packageName: String): Boolean {
-        return try {
-            // 使用 pidof 检查进程
-            val process = ProcessBuilder("sh", "-c", "pidof -s $packageName").start()
-            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
-            process.waitFor()
-
-            // 如果有输出说明进程存在
-            output.isNotEmpty()
-
-        } catch (e: Exception) {
-            // 如果 pidof 不可用，使用 ps 命令
-            try {
-                val process = ProcessBuilder("sh", "-c", "ps | $packageName").start()
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                process.waitFor()
-                output.contains(packageName)
-            } catch (e2: Exception) {
-                false
-            }
-        }
     }
 
     /**

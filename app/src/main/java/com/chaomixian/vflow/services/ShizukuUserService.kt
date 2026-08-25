@@ -72,7 +72,7 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
     }
 
     private fun execWithStructuredResult(command: String?): ShellExecResult {
-        DebugLogger.d(TAG, "收到命令执行请求: $command")
+        DebugLogger.d(TAG, "收到命令执行请求: length=${command?.length ?: 0}")
 
         if (command.isNullOrBlank()) {
             DebugLogger.w(TAG, "命令为空")
@@ -84,7 +84,7 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
         }
 
         return try {
-            DebugLogger.d(TAG, "开始执行命令: $command")
+            DebugLogger.d(TAG, "开始执行命令: length=${command.length}")
 
             // 使用 sh -c 执行命令，这样可以处理管道、重定向等复杂命令
             val processBuilder = ProcessBuilder("sh", "-c", command)
@@ -92,12 +92,12 @@ class ShizukuUserService(private val context: Context) : IShizukuUserService.Stu
 
             val process = processBuilder.start()
 
-            // 读取输出
-            val stdout = readStream(process.inputStream)
-            val stderr = readStream(process.errorStream)
-
-            // 等待进程完成
-            val exitCode = process.waitFor()
+            val processOutput = runBlocking {
+                awaitProcessOutput(process, ::readStream)
+            }
+            val stdout = processOutput.stdout
+            val stderr = processOutput.stderr
+            val exitCode = processOutput.exitCode
 
             DebugLogger.d(TAG, "命令执行完成: exitCode=$exitCode, stdout长度=${stdout.length}, stderr长度=${stderr.length}")
 

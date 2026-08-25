@@ -108,16 +108,19 @@ class RotateImageModule : BaseModule() {
             // 使用 workDir
             val outputFile = File(context.workDir, "rotated_${UUID.randomUUID()}.png")
             FileOutputStream(outputFile).use {
-                rotatedBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                requireSuccessfulImageCompression(
+                    rotatedBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                )
             }
 
             // 不回收 originalBitmap
-            rotatedBitmap.recycle()
+            recycleTransformedBitmap(originalBitmap, rotatedBitmap)
 
             val outputUri = Uri.fromFile(outputFile).toString()
             ExecutionResult.Success(mapOf("image" to VImage(outputUri)))
 
         } catch (e: Exception) {
+            rethrowImageModuleCancellation(e)
             ExecutionResult.Failure("图像处理异常", e.localizedMessage ?: "发生未知错误")
         }
     }

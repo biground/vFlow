@@ -83,8 +83,9 @@ object JsValueConverter {
                 jsObj
             }
             is Iterable<*> -> {
-                val jsArray = context.newArray(scope, value.toList().size)
-                value.toList().forEachIndexed { index, item ->
+                val items = value.toList()
+                val jsArray = context.newArray(scope, items.size)
+                items.forEachIndexed { index, item ->
                     jsArray.put(index, jsArray, coerceToJs(context, scope, item))
                 }
                 jsArray

@@ -226,38 +226,32 @@ class FindElementModule : BaseModule() {
             return failure("参数错误", "请至少设置一个查找条件")
         }
 
-        // === 验证正则表达式 ===
-        if (textMatchMode == MATCH_REGEX && !text.isNullOrEmpty()) {
-            try {
-                Pattern.compile(text, Pattern.CASE_INSENSITIVE)
-            } catch (e: Exception) {
-                return failure(
-                    "正则表达式错误",
-                    "文本匹配的正则表达式无效: ${e.localizedMessage}",
-                )
-            }
+        // === 验证并编译正则表达式 ===
+        val textRegex = try {
+            compileFindElementRegex(text, textMatchMode)
+        } catch (e: Exception) {
+            return failure(
+                "正则表达式错误",
+                "文本匹配的正则表达式无效: ${e.localizedMessage}",
+            )
         }
 
-        if (idMatchMode == MATCH_REGEX && !viewId.isNullOrEmpty()) {
-            try {
-                Pattern.compile(viewId, Pattern.CASE_INSENSITIVE)
-            } catch (e: Exception) {
-                return failure(
-                    "正则表达式错误",
-                    "ID匹配的正则表达式无效: ${e.localizedMessage}",
-                )
-            }
+        val idRegex = try {
+            compileFindElementRegex(viewId, idMatchMode)
+        } catch (e: Exception) {
+            return failure(
+                "正则表达式错误",
+                "ID匹配的正则表达式无效: ${e.localizedMessage}",
+            )
         }
 
-        if (classMatchMode == MATCH_REGEX && !className.isNullOrEmpty()) {
-            try {
-                Pattern.compile(className, Pattern.CASE_INSENSITIVE)
-            } catch (e: Exception) {
-                return failure(
-                    "正则表达式错误",
-                    "类名匹配的正则表达式无效: ${e.localizedMessage}",
-                )
-            }
+        val classRegex = try {
+            compileFindElementRegex(className, classMatchMode)
+        } catch (e: Exception) {
+            return failure(
+                "正则表达式错误",
+                "类名匹配的正则表达式无效: ${e.localizedMessage}",
+            )
         }
 
         onProgress(ProgressUpdate("正在查找控件..."))
@@ -267,48 +261,50 @@ class FindElementModule : BaseModule() {
             ?: return failure("无法访问屏幕", "无法获取当前界面")
 
         try {
-            val allElements = mutableListOf<VScreenElement>()
+            val finalElements = mutableListOf<VScreenElement>()
 
             // 遍历无障碍树
-            fun traverseNode(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth > depthLimit) return
+            fun traverseNode(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (depth > depthLimit) return false
 
                 // 检查当前节点是否匹配所有条件
-                if (matchesAllConditions(
-                        node,
-                        text, textMatchMode,
-                        viewId, idMatchMode,
-                        className, classMatchMode,
-                        searchRegion,
-                        clickable, enabled, checkable, checked,
-                        editable, focusable, scrollable
-                    )) {
-                    allElements.add(VScreenElement.fromAccessibilityNode(node, depth))
+                val matchesCurrentNode = matchesAllConditions(
+                    node,
+                    text, textMatchMode, textRegex,
+                    viewId, idMatchMode, idRegex,
+                    className, classMatchMode, classRegex,
+                    searchRegion,
+                    clickable, enabled, checkable, checked,
+                    editable, focusable, scrollable
+                )
+                val matchedElement = if (matchesCurrentNode) {
+                    VScreenElement.fromAccessibilityNode(node, depth)
+                } else {
+                    null
+                }
+                if (matchedElement != null && !onlyLeafNodes) {
+                    finalElements.add(matchedElement)
                 }
 
                 // 递归遍历子节点
+                var hasMatchingDescendant = false
                 for (i in 0 until node.childCount) {
                     val child = node.getChild(i) ?: continue
-                    traverseNode(child, depth + 1)
+                    if (traverseNode(child, depth + 1)) {
+                        hasMatchingDescendant = true
+                    }
                     child.recycle()
                 }
+
+                if (matchedElement != null && onlyLeafNodes &&
+                    shouldEmitFindElementMatch(onlyLeafNodes, hasMatchingDescendant)) {
+                    finalElements.add(matchedElement)
+                }
+
+                return matchesCurrentNode || hasMatchingDescendant
             }
 
             traverseNode(rootNode, 0)
-
-            // === 过滤叶子节点 ===
-            val finalElements = if (onlyLeafNodes) {
-                // 过滤掉有任何子节点也在匹配列表中的节点
-                allElements.filterNot { parent ->
-                    allElements.any { child ->
-                        // 判断 child 是否是 parent 的子孙节点
-                        child.depth > parent.depth &&
-                        parent.bounds.contains(child.bounds)
-                    }
-                }
-            } else {
-                allElements
-            }
 
             // === 检查结果 ===
             if (finalElements.isEmpty()) {
@@ -384,9 +380,9 @@ class FindElementModule : BaseModule() {
      */
     private fun matchesAllConditions(
         node: AccessibilityNodeInfo,
-        text: String?, textMatchMode: String,
-        viewId: String?, idMatchMode: String,
-        className: String?, classMatchMode: String,
+        text: String?, textMatchMode: String, textRegex: Pattern?,
+        viewId: String?, idMatchMode: String, idRegex: Pattern?,
+        className: String?, classMatchMode: String, classRegex: Pattern?,
         searchRegion: com.chaomixian.vflow.core.types.complex.VCoordinateRegion?,
         clickable: Boolean?, enabled: Boolean?,
         checkable: Boolean?, checked: Boolean?,
@@ -396,7 +392,7 @@ class FindElementModule : BaseModule() {
         // === 文本匹配 ===
         if (!text.isNullOrEmpty()) {
             val nodeText = node.text?.toString() ?: node.contentDescription?.toString()
-            if (nodeText == null || !matchesString(nodeText, text, textMatchMode)) {
+            if (nodeText == null || !matchesString(nodeText, text, textMatchMode, textRegex)) {
                 return false
             }
         }
@@ -404,7 +400,7 @@ class FindElementModule : BaseModule() {
         // === ID 匹配 ===
         if (!viewId.isNullOrEmpty()) {
             val nodeId = node.viewIdResourceName
-            if (nodeId == null || !matchesString(nodeId, viewId, idMatchMode)) {
+            if (nodeId == null || !matchesString(nodeId, viewId, idMatchMode, idRegex)) {
                 return false
             }
         }
@@ -412,7 +408,7 @@ class FindElementModule : BaseModule() {
         // === 类名匹配 ===
         if (!className.isNullOrEmpty()) {
             val nodeClassName = node.className?.toString()
-            if (nodeClassName == null || !matchesString(nodeClassName, className, classMatchMode)) {
+            if (nodeClassName == null || !matchesString(nodeClassName, className, classMatchMode, classRegex)) {
                 return false
             }
         }
@@ -445,18 +441,17 @@ class FindElementModule : BaseModule() {
     /**
      * 字符串匹配
      */
-    private fun matchesString(text: String, pattern: String, mode: String): Boolean {
+    private fun matchesString(
+        text: String,
+        pattern: String,
+        mode: String,
+        compiledRegex: Pattern?,
+    ): Boolean {
         return when (mode) {
             MATCH_EXACT -> text == pattern
             MATCH_CONTAINS -> text.contains(pattern, ignoreCase = true)
             MATCH_STARTS_WITH -> text.startsWith(pattern, ignoreCase = true)
-            MATCH_REGEX -> {
-                try {
-                    Pattern.compile(pattern, Pattern.CASE_INSENSITIVE).matcher(text).find()
-                } catch (e: Exception) {
-                    false
-                }
-            }
+            MATCH_REGEX -> compiledRegex?.matcher(text)?.find() ?: false
             else -> text.contains(pattern, ignoreCase = true)
         }
     }
@@ -504,3 +499,15 @@ class FindElementModule : BaseModule() {
         }
     }
 }
+
+internal fun shouldEmitFindElementMatch(
+    onlyLeafNodes: Boolean,
+    hasMatchingDescendant: Boolean,
+): Boolean = !onlyLeafNodes || !hasMatchingDescendant
+
+internal fun compileFindElementRegex(pattern: String?, mode: String): Pattern? =
+    if (mode == FindElementModule.MATCH_REGEX && !pattern.isNullOrEmpty()) {
+        Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
+    } else {
+        null
+    }

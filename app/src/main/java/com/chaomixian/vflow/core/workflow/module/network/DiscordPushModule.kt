@@ -176,13 +176,13 @@ class DiscordPushModule : BaseModule() {
                     proxyAddress
                 ).build()
 
-                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_discord_push_sending, webhookUrl)))
                 val request = Request.Builder()
                     .url(webhookUrl)
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string().orEmpty()
+                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_discord_push_sending, summarizeNetworkEndpoint(request.url))))
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
 
                 if (!response.isSuccessful) {
                     return@withContext ExecutionResult.Failure(
@@ -213,6 +213,7 @@ class DiscordPushModule : BaseModule() {
                     e.message ?: appContext.getString(R.string.error_vflow_network_discord_push_unknown_error)
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_discord_push_execution_failed),
                     e.localizedMessage ?: appContext.getString(R.string.error_vflow_network_discord_push_unknown_error)

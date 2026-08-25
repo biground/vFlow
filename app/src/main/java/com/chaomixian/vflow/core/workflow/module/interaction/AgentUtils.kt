@@ -27,6 +27,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Calendar
 
+internal fun requireSuccessfulAgentScreenshotCompression(compressed: Boolean) {
+    check(compressed) { "JPEG 图像编码失败。" }
+}
+
 /**
  * Agent 感知工具类。
  */
@@ -99,7 +103,9 @@ object AgentUtils {
         val file = File(workDir, "${prefix}_$timestamp.jpg")
         val output = ByteArrayOutputStream()
         return try {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            requireSuccessfulAgentScreenshotCompression(
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            )
             val bytes = output.toByteArray()
             file.outputStream().use { it.write(bytes) }
             val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -226,18 +232,19 @@ object AgentUtils {
                 // 直接解码原图，不使用 inSampleSize 进行缩放
                 val bitmap = BitmapFactory.decodeStream(input) ?: return Triple(null, 0, 0)
 
-                val output = ByteArrayOutputStream()
-                // 使用较高质量的 JPEG 压缩，确保文字清晰
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+                try {
+                    val output = ByteArrayOutputStream()
+                    // 使用较高质量的 JPEG 压缩，确保文字清晰
+                    requireSuccessfulAgentScreenshotCompression(
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+                    )
 
-                val base64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-                val width = bitmap.width
-                val height = bitmap.height
-
-                // 立即回收 Bitmap，释放内存
-                bitmap.recycle()
-
-                Triple(base64, width, height)
+                    val base64 = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                    Triple(base64, bitmap.width, bitmap.height)
+                } finally {
+                    // 立即回收 Bitmap，释放内存
+                    bitmap.recycle()
+                }
             } ?: Triple(null, 0, 0)
         } catch (e: Exception) {
             DebugLogger.e(TAG, "图片处理失败", e)
@@ -358,6 +365,7 @@ object AgentUtils {
                     }
                 }
             } catch (e: Exception) {
+                rethrowAgentCancellation(e)
                 DebugLogger.w("AutoGLM", "Shell fetch activity failed: ${e.message}")
             }
         }

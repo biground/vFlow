@@ -7,6 +7,20 @@ import org.luaj.vm2.LuaTable
 import org.luaj.vm2.LuaValue
 import org.luaj.vm2.Varargs
 
+internal fun nextMapKey(keys: Set<String>, key: LuaValue): String? {
+    val currentKey = if (key.isnil()) null else key.tojstring()
+    var firstKey: String? = null
+    var returnNext = currentKey == null
+
+    for (candidate in keys) {
+        if (firstKey == null) firstKey = candidate
+        if (returnNext) return candidate
+        if (candidate == currentKey) returnNext = true
+    }
+
+    return if (returnNext) null else firstKey
+}
+
 /**
  * Kotlin Map 的 Lua 代理表。
  *
@@ -45,21 +59,12 @@ class MapProxy(val backingMap: MutableMap<String, Any?>) : LuaTable() {
      * 重写 next 函数以遍历 Kotlin Map 的键。
      */
     override fun next(key: LuaValue): Varargs {
-        val strKey = if (key.isnil()) null else key.tojstring()
-        val keys = backingMap.keys.toList()
-
-        val nextIndex = if (strKey == null) 0 else keys.indexOf(strKey) + 1
-
-        if (nextIndex >= 0 && nextIndex < keys.size) {
-            val nextKey = keys[nextIndex]
-            val nextVal = backingMap[nextKey]
-            // 返回 key, value
-            return LuaValue.varargsOf(
-                LuaValue.valueOf(nextKey),
-                LuaValueConverter.coerceToLua(nextVal)
-            )
-        }
-        return LuaValue.NIL
+        val nextKey = nextMapKey(backingMap.keys, key) ?: return LuaValue.NIL
+        val nextVal = backingMap[nextKey]
+        return LuaValue.varargsOf(
+            LuaValue.valueOf(nextKey),
+            LuaValueConverter.coerceToLua(nextVal)
+        )
     }
 
     /**
@@ -103,21 +108,12 @@ class VObjectMapProxy(val backingMap: MutableMap<String, VObject>) : LuaTable() 
      * 支持 Lua 的 pairs() 迭代器。
      */
     override fun next(key: LuaValue): Varargs {
-        val strKey = if (key.isnil()) null else key.tojstring()
-        val keys = backingMap.keys.toList()
-
-        val nextIndex = if (strKey == null) 0 else keys.indexOf(strKey) + 1
-
-        if (nextIndex >= 0 && nextIndex < keys.size) {
-            val nextKey = keys[nextIndex]
-            val nextVal = backingMap[nextKey]
-            // 返回 key, value
-            return LuaValue.varargsOf(
-                LuaValue.valueOf(nextKey),
-                LuaValueConverter.coerceToLua(nextVal)
-            )
-        }
-        return LuaValue.NIL
+        val nextKey = nextMapKey(backingMap.keys, key) ?: return LuaValue.NIL
+        val nextVal = backingMap[nextKey]
+        return LuaValue.varargsOf(
+            LuaValue.valueOf(nextKey),
+            LuaValueConverter.coerceToLua(nextVal)
+        )
     }
 
     /**

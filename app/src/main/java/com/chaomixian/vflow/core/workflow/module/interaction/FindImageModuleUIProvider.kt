@@ -4,6 +4,7 @@ package com.chaomixian.vflow.core.workflow.module.interaction
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
@@ -39,6 +40,19 @@ import java.text.SimpleDateFormat
 import java.util.*
 import android.util.Base64
 
+internal fun requireSuccessfulFindImageEditorCompression(compressed: Boolean) {
+    check(compressed) { "JPEG 图像编码失败。" }
+}
+
+internal fun releaseFindImageEditorBitmaps(
+    sourceBitmap: Bitmap,
+    compressedBitmap: Bitmap?,
+    recycle: (Bitmap) -> Unit = { it.recycle() },
+) {
+    if (compressedBitmap !== sourceBitmap) compressedBitmap?.let(recycle)
+    recycle(sourceBitmap)
+}
+
 class FindImageModuleUIProvider : ModuleUIProvider {
     companion object {
         private const val THRESHOLD_90 = "threshold_90"
@@ -65,6 +79,11 @@ class FindImageModuleUIProvider : ModuleUIProvider {
         var templateUri: String = ""
         var onParametersChangedCallback: (() -> Unit)? = null
         var scope: CoroutineScope? = null
+
+        override fun onDestroy() {
+            scope?.cancel()
+            scope = null
+        }
     }
 
     override fun getHandledInputIds(): Set<String> {
@@ -314,17 +333,7 @@ class FindImageModuleUIProvider : ModuleUIProvider {
                 val bitmap = BitmapFactory.decodeFile(uri.path)
                 if (bitmap == null) return@withContext null
 
-                // 压缩图片：限制最大尺寸为 800px，质量为 80
-                val compressedBitmap = compressBitmap(bitmap, 800, 80)
-                val outputStream = ByteArrayOutputStream()
-                compressedBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                bitmap.recycle()
-                if (compressedBitmap != bitmap) compressedBitmap.recycle()
-
-                DebugLogger.i("FindImageModuleUIProvider", "图片压缩后 Base64 大小: ${byteArray.size} 字节")
-                base64String
+                encodeBitmapToBase64(bitmap)
             } catch (e: Exception) {
                 DebugLogger.e("FindImageModuleUIProvider", "URI 转 Base64 失败", e)
                 null
@@ -336,26 +345,33 @@ class FindImageModuleUIProvider : ModuleUIProvider {
         return withContext(Dispatchers.IO) {
             try {
                 val inputStream = context.contentResolver.openInputStream(sourceUri) ?: return@withContext null
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream.close()
-
-                if (bitmap == null) return@withContext null
-
-                // 压缩图片：限制最大尺寸为 800px，质量为 80
-                val compressedBitmap = compressBitmap(bitmap, 800, 80)
-                val outputStream = ByteArrayOutputStream()
-                compressedBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                bitmap.recycle()
-                if (compressedBitmap != bitmap) compressedBitmap.recycle()
-
-                DebugLogger.i("FindImageModuleUIProvider", "图片压缩后 Base64 大小: ${byteArray.size} 字节")
-                base64String
+                inputStream.use {
+                    val bitmap = BitmapFactory.decodeStream(it) ?: return@withContext null
+                    encodeBitmapToBase64(bitmap)
+                }
             } catch (e: Exception) {
-                DebugLogger.e("FindImageModuleUIProvider", "编码图片失败", e)
+                DebugLogger.e("FindImageModuleUIProvider", "编码图片失败: error_type=${e.javaClass.simpleName}")
                 null
             }
+        }
+    }
+
+    private fun encodeBitmapToBase64(bitmap: Bitmap): String {
+        var compressedBitmap: Bitmap? = null
+        try {
+            val bitmapToEncode = compressBitmap(bitmap, 800, 80)
+            compressedBitmap = bitmapToEncode
+            val outputStream = ByteArrayOutputStream()
+            requireSuccessfulFindImageEditorCompression(
+                bitmapToEncode.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+            )
+            val byteArray = outputStream.toByteArray()
+            val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+
+            DebugLogger.i("FindImageModuleUIProvider", "图片压缩后 Base64 大小: ${byteArray.size} 字节")
+            return base64String
+        } finally {
+            releaseFindImageEditorBitmaps(bitmap, compressedBitmap)
         }
     }
 

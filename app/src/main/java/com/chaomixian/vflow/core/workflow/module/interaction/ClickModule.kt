@@ -1,6 +1,5 @@
 package com.chaomixian.vflow.core.workflow.module.interaction
 
-import android.accessibilityservice.AccessibilityService // Android 框架类
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.content.Context
@@ -18,17 +17,20 @@ import com.chaomixian.vflow.core.types.basic.VNull
 import com.chaomixian.vflow.core.types.basic.VString
 import com.chaomixian.vflow.core.types.complex.VCoordinate
 import com.chaomixian.vflow.core.types.complex.VScreenElement
+import com.chaomixian.vflow.core.utils.dispatchGestureAndAwait
 import com.chaomixian.vflow.permissions.PermissionManager
 import com.chaomixian.vflow.services.ScreenOperationPointerOverlay
 // 为项目内的 AccessibilityService 设置别名，以区分 Android 框架的同名类
 import com.chaomixian.vflow.services.AccessibilityService as VFlowAccessibilityService
 import com.chaomixian.vflow.services.UiInspectorService
 import com.chaomixian.vflow.ui.workflow_editor.PillUtil
-import kotlinx.coroutines.CompletableDeferred
 
 // 文件：ClickModule.kt
 // 描述：定义了通过无障碍服务在屏幕上执行点击操作的模块。
 //      可以点击屏幕元素、特定坐标或通过视图ID定位的视图。
+
+internal fun canGestureClickNodeBounds(left: Int, top: Int, right: Int, bottom: Int): Boolean =
+    left < right && top < bottom
 
 /**
  * 点击模块。
@@ -234,6 +236,11 @@ class ClickModule : BaseModule() {
         }
         var clickSuccess = node.performAction(AccessibilityNodeInfo.ACTION_CLICK) // 尝试标准点击
         if (!clickSuccess) { // 如果标准点击失败，尝试手势点击
+            if (!canGestureClickNodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)) {
+                onProgress(ProgressUpdate("视图无有效屏幕边界，无法尝试手势点击"))
+                node.recycle()
+                return false
+            }
             onProgress(ProgressUpdate("视图ID '$viewId' ACTION_CLICK 失败，尝试手势点击"))
             // 在节点中心执行手势点击
             clickSuccess = performGestureClick(
@@ -280,19 +287,7 @@ class ClickModule : BaseModule() {
             .build()
 
         // 异步派发手势并等待回调
-        val deferred = CompletableDeferred<Boolean>()
-        service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(g: GestureDescription?) {
-                super.onCompleted(g)
-                deferred.complete(true) // 手势完成
-            }
-            override fun onCancelled(g: GestureDescription?) {
-                super.onCancelled(g)
-                deferred.complete(false) // 手势取消
-            }
-        }, null)
-
-        val success = deferred.await() // 等待手势结果
+        val success = service.dispatchGestureAndAwait(gesture)
         if (success) onProgress(ProgressUpdate("已通过手势成功点击坐标: ($x, $y)"))
         else onProgress(ProgressUpdate("手势点击坐标 ($x, $y) 失败或被取消"))
         return success

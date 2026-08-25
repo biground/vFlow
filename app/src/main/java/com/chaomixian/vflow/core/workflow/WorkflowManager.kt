@@ -65,7 +65,12 @@ class WorkflowManager(val context: Context) {
         .registerTypeHierarchyAdapter(VObject::class.java, VObjectGsonAdapter())
         .create()
 
-    fun saveWorkflow(workflow: Workflow) {
+    companion object {
+        @Synchronized
+        internal fun <T> withWorkflowListMutationLock(block: () -> T): T = block()
+    }
+
+    fun saveWorkflow(workflow: Workflow) = withWorkflowListMutationLock {
         val workflows = getAllWorkflows().toMutableList()
         val index = workflows.indexOfFirst { it.id == workflow.id }
         val oldWorkflow = if (index != -1) workflows[index] else null
@@ -117,7 +122,7 @@ class WorkflowManager(val context: Context) {
         }
     }
 
-    fun deleteWorkflow(id: String) {
+    fun deleteWorkflow(id: String) = withWorkflowListMutationLock {
         val workflows = getAllWorkflows().toMutableList()
         val workflowToRemove = workflows.find { it.id == id }
         if (workflowToRemove != null) {
@@ -162,7 +167,7 @@ class WorkflowManager(val context: Context) {
         }
     }
 
-    fun clearAllWorkflows() {
+    fun clearAllWorkflows() = withWorkflowListMutationLock {
         prefs.edit().remove("workflow_list").apply()
     }
 
@@ -176,7 +181,7 @@ class WorkflowManager(val context: Context) {
         saveWorkflow(newWorkflow)
     }
 
-    fun saveAllWorkflows(newWorkflows: List<Workflow>) {
+    fun saveAllWorkflows(newWorkflows: List<Workflow>) = withWorkflowListMutationLock {
         val existingWorkflows = getAllWorkflows().associateBy { it.id }
         val normalizedNewWorkflows = newWorkflows.map(::normalizeWorkflow)
         val newWorkflowIds = normalizedNewWorkflows.map { it.id }.toSet()

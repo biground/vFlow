@@ -118,7 +118,9 @@ class ApplyMaskModule : BaseModule() {
             // 使用 workDir
             val outputFile = File(context.workDir, "masked_${UUID.randomUUID()}.png")
             FileOutputStream(outputFile).use {
-                maskedBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                requireSuccessfulImageCompression(
+                    maskedBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                )
             }
 
             // 安全释放（softwareBitmap 如果等于 originalBitmap 则不要回收）
@@ -131,6 +133,7 @@ class ApplyMaskModule : BaseModule() {
             ExecutionResult.Success(mapOf("image" to VImage(outputUri)))
 
         } catch (e: Exception) {
+            rethrowImageModuleCancellation(e)
             ExecutionResult.Failure("图像处理异常", e.localizedMessage ?: "发生未知错误")
         }
     }

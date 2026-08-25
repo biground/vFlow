@@ -1,13 +1,62 @@
 package com.chaomixian.vflow.core.workflow.module.network
 
+import android.content.ContextWrapper
+import com.chaomixian.vflow.core.execution.ExecutionContext
+import com.chaomixian.vflow.core.execution.ExecutionServices
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.net.Proxy
+import java.util.Stack
 
 class PushModulesTest {
+
+    @Test
+    fun `follow global remains distinguishable from an empty manual proxy`() {
+        val context = createExecutionContext()
+
+        assertNull(resolveModuleProxyAddress("follow_global", "", context))
+        assertEquals("", resolveModuleProxyAddress("manual", "", context))
+    }
+
+    @Test
+    fun `invalid manual proxy is rejected before global proxy lookup`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            applyProxyIfConfigured(
+                OkHttpClient.Builder(),
+                ContextWrapper(null),
+                "not-a-proxy"
+            )
+        }
+    }
+
+    @Test
+    fun `manual direct override keeps bypassing the global proxy`() {
+        val client = applyProxyIfConfigured(
+            OkHttpClient.Builder(),
+            ContextWrapper(null),
+            "direct"
+        ).build()
+
+        assertEquals(Proxy.NO_PROXY, client.proxy)
+    }
+
+    @Test
+    fun `network progress target keeps only the request origin`() {
+        val target = summarizeNetworkEndpoint(
+            "https://alice:password@example.com:8443/api/webhooks/123/secret?token=value#fragment".toHttpUrl()
+        )
+
+        assertEquals("https://example.com:8443", target)
+    }
 
     @Test
     fun `parse bark response extracts code and message`() {
@@ -185,4 +234,17 @@ class PushModulesTest {
         assertFalse(result.isValid)
         assertEquals("自定义 JSON 格式错误", result.errorMessage)
     }
+
+    private fun createExecutionContext() = ExecutionContext(
+        applicationContext = ContextWrapper(null),
+        variables = mutableMapOf(),
+        magicVariables = mutableMapOf(),
+        services = ExecutionServices(),
+        allSteps = emptyList(),
+        currentStepIndex = 0,
+        stepOutputs = mutableMapOf(),
+        loopStack = Stack(),
+        namedVariables = mutableMapOf(),
+        workDir = File("build/test-workdir")
+    )
 }

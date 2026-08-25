@@ -219,7 +219,7 @@ class TextExtractModule : BaseModule() {
         // 处理负数索引
         val actualIndex = if (index < 0) maxOf(0, length + index) else minOf(index, length)
 
-        val endIndex = minOf(actualIndex + count.coerceAtLeast(0), length)
+        val endIndex = actualIndex + minOf(count, length - actualIndex)
         if (actualIndex >= endIndex || actualIndex >= length) return ""
 
         return text.substring(actualIndex, endIndex)

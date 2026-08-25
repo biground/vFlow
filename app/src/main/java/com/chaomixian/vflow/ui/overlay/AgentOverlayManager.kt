@@ -22,7 +22,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.util.concurrent.CancellationException
+
+internal class AgentOverlayStoppedException : Exception("用户手动停止了任务")
 
 /**
  * 管理 Agent 执行时的视觉反馈（彩虹边框 + 底部控制面板）。
@@ -209,7 +210,7 @@ class AgentOverlayManager(private val context: Context) {
 
         // 检查是否取消
         if (isCancelled) {
-            throw CancellationException("用户手动停止了任务")
+            throw AgentOverlayStoppedException()
         }
     }
 

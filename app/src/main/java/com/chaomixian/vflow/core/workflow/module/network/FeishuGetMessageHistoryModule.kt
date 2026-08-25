@@ -31,6 +31,15 @@ import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+private fun Number.toExactIntOrNull(): Int? {
+    val number = toString().toBigDecimalOrNull() ?: return null
+    return try {
+        number.intValueExact()
+    } catch (_: ArithmeticException) {
+        null
+    }
+}
+
 class FeishuGetMessageHistoryModule : BaseModule() {
     override val id = "vflow.feishu.get_message_history"
     override val metadata = ActionMetadata(
@@ -256,12 +265,14 @@ class FeishuGetMessageHistoryModule : BaseModule() {
             return ValidationResult(false, "排序方式无效")
         }
 
-        val pageSize = when (val value = step.parameters["page_size"]) {
-            is Number -> value.toInt()
-            is String -> value.toDoubleOrNull()?.toInt()
-            else -> null
+        val pageSizeIsValid = when (val value = step.parameters["page_size"]) {
+            is Number -> value.toExactIntOrNull()?.let { it in 1..50 } == true
+            is String -> value.trim().let { rawValue ->
+                rawValue.toDoubleOrNull() == null || rawValue.toIntOrNull()?.let { it in 1..50 } == true
+            }
+            else -> true
         }
-        if (pageSize != null && pageSize !in 1..50) {
+        if (!pageSizeIsValid) {
             return ValidationResult(false, "分页大小必须在 1 到 50 之间")
         }
 
@@ -344,8 +355,8 @@ class FeishuGetMessageHistoryModule : BaseModule() {
 
                 onProgress(ProgressUpdate("正在获取飞书会话历史..."))
 
-                client.newCall(request).execute().use { response ->
-                    val responseBody = response.body?.string().orEmpty()
+                client.newCall(request).awaitResponseSnapshot().let { response ->
+                    val responseBody = response.body.orEmpty()
                     val responseJson = try {
                         JsonParser.parseString(responseBody).asJsonObject
                     } catch (_: Exception) {
@@ -410,6 +421,7 @@ class FeishuGetMessageHistoryModule : BaseModule() {
             } catch (e: IOException) {
                 failureResult("网络错误", e.message ?: "获取飞书会话历史时发生网络错误")
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 failureResult("执行失败", e.localizedMessage ?: "获取飞书会话历史时发生未知错误")
             }
         }

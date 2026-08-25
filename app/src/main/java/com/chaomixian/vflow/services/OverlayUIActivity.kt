@@ -87,25 +87,14 @@ class OverlayUIActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val uri = result.data?.data
-        if (uri != null) {
-            ExecutionUIService.inputCompletable?.complete(uri.toString())
-        } else {
-            ExecutionUIService.inputCompletable?.complete(null)
-        }
-        finish()
+        complete(uri?.toString())
     }
 
     // MediaProjection Launcher
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            // 将结果传递回去
-            ExecutionUIService.inputCompletable?.complete(result.data)
-        } else {
-            ExecutionUIService.inputCompletable?.complete(null)
-        }
-        finish()
+        complete(result.data.takeIf { result.resultCode == Activity.RESULT_OK })
     }
 
     private val microphonePermissionLauncher = registerForActivityResult(
@@ -915,19 +904,28 @@ class OverlayUIActivity : AppCompatActivity() {
 
     private fun complete(result: Any?) {
         dismissSpeechDialog()
-        ExecutionUIService.inputCompletable?.complete(result)
+        ExecutionUIService.completePendingRequest(
+            intent.getStringExtra(ExecutionUIService.EXTRA_REQUEST_ID),
+            result
+        )
         finish()
     }
 
     private fun cancel() {
         dismissSpeechDialog()
-        ExecutionUIService.inputCompletable?.complete(null)
+        ExecutionUIService.completePendingRequest(
+            intent.getStringExtra(ExecutionUIService.EXTRA_REQUEST_ID),
+            null
+        )
         finish()
     }
 
     private fun finishWithError() {
         dismissSpeechDialog()
-        ExecutionUIService.inputCompletable?.complete(null)
+        ExecutionUIService.completePendingRequest(
+            intent.getStringExtra(ExecutionUIService.EXTRA_REQUEST_ID),
+            null
+        )
         finish()
     }
 

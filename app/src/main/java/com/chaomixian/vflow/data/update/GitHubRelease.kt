@@ -6,6 +6,7 @@ import kotlinx.parcelize.Parcelize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * GitHub Release 数据模型
@@ -39,7 +40,9 @@ data class GitHubRelease(
      */
     fun getFormattedDate(): String {
         return try {
-            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
             val outputFormat = SimpleDateFormat("yyyy年MM月dd日", Locale.CHINA)
             val date = inputFormat.parse(publishedAt)
             date?.let { outputFormat.format(it) } ?: publishedAt
@@ -53,7 +56,9 @@ data class GitHubRelease(
      */
     fun getRelativeTime(): String {
         return try {
-            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
             val publishDate = inputFormat.parse(publishedAt) ?: return publishedAt
             val now = Date()
             val diffInMillis = now.time - publishDate.time

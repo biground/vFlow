@@ -166,8 +166,8 @@ class AIModule : BaseModule() {
 
         return withContext(Dispatchers.IO) {
             try {
-                val response = client.newCall(request).execute()
-                val responseStr = response.body?.string()
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseStr = response.body
 
                 if (!response.isSuccessful) {
                     val errorMsg = "HTTP ${response.code}: $responseStr"
@@ -199,6 +199,7 @@ class AIModule : BaseModule() {
                 }
 
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure("网络异常", e.message ?: "未知错误")
             }
         }

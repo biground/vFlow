@@ -4,6 +4,7 @@
 package com.chaomixian.vflow.core.workflow.module.file
 
 import android.content.ContentValues
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -24,7 +25,6 @@ import com.chaomixian.vflow.ui.workflow_editor.PillUtil
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
-import java.util.*
 
 /**
  * “保存图片”模块。
@@ -114,75 +114,84 @@ class SaveImageModule : BaseModule() {
                     appContext.getString(R.string.error_vflow_file_save_image_read_failed)
                 )
 
-            val (mimeType, extension) = getMimeTypeAndExtension(imageUri.toString())
-            val fileName = "vFlow_Image_${System.currentTimeMillis()}.${extension}"
-            var newImageUri: Uri?
-            var filePath: String?
+            return useImageInputStream(inputStream) { input ->
+                val (mimeType, extension) = getMimeTypeAndExtension(resolver, imageUri)
+                val fileName = "vFlow_Image_${System.currentTimeMillis()}.${extension}"
+                var newImageUri: Uri?
+                var filePath: String?
 
-            // 根据安卓版本使用不同的保存策略
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val contentValues = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                    put(MediaStore.Images.Media.MIME_TYPE, mimeType)
-                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + File.separator + "vFlow")
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
-                }
+                // 根据安卓版本使用不同的保存策略
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    val contentValues = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                        put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + File.separator + "vFlow")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
 
-                newImageUri = resolver.insert(collection, contentValues)
-                if (newImageUri == null) {
-                    return ExecutionResult.Failure(
-                        appContext.getString(R.string.error_vflow_file_save_image_save_failed),
-                        appContext.getString(R.string.error_vflow_file_save_image_create_failed)
-                    )
-                }
-
-                resolver.openOutputStream(newImageUri).use { outputStream ->
-                    if (outputStream == null) {
-                        return ExecutionResult.Failure(
+                    val pendingImageUri = resolver.insert(collection, contentValues)
+                    if (pendingImageUri == null) {
+                        return@useImageInputStream ExecutionResult.Failure(
                             appContext.getString(R.string.error_vflow_file_save_image_save_failed),
-                            appContext.getString(R.string.error_vflow_file_save_image_open_failed)
+                            appContext.getString(R.string.error_vflow_file_save_image_create_failed)
                         )
                     }
-                    inputStream.use { input -> input.copyTo(outputStream) }
+                    newImageUri = pendingImageUri
+
+                    val pendingFailure = withPendingMediaStoreItem(
+                        onAbandon = { resolver.delete(pendingImageUri, null, null) }
+                    ) { markPublished ->
+                        val outputStream = resolver.openOutputStream(pendingImageUri)
+                            ?: return@withPendingMediaStoreItem ExecutionResult.Failure(
+                                appContext.getString(R.string.error_vflow_file_save_image_save_failed),
+                                appContext.getString(R.string.error_vflow_file_save_image_open_failed)
+                            )
+                        outputStream.use {
+                            input.copyTo(it)
+                        }
+
+                        contentValues.clear()
+                        contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        resolver.update(pendingImageUri, contentValues, null, null)
+                        markPublished()
+                        null
+                    }
+                    if (pendingFailure != null) return@useImageInputStream pendingFailure
+
+                    // 对于 Content URI，我们无法直接获得绝对路径，但可以尝试
+                    // 注意：这并非100%可靠，但对于大多数情况是有效的
+                    filePath = getPathFromUri(appContext, pendingImageUri)
+
+
+                } else {
+                    val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                    val vflowDir = File(picturesDir, "vFlow")
+                    if (!vflowDir.exists()) vflowDir.mkdirs()
+
+                    val imageFile = File(vflowDir, fileName)
+                    FileOutputStream(imageFile).use { outputStream ->
+                        input.copyTo(outputStream)
+                    }
+
+                    // 通知媒体库扫描新文件
+                    val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
+                    newImageUri = Uri.fromFile(imageFile)
+                    mediaScanIntent.data = newImageUri
+                    appContext.sendBroadcast(mediaScanIntent)
+
+                    filePath = imageFile.absolutePath
                 }
 
-                contentValues.clear()
-                contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
-                resolver.update(newImageUri, contentValues, null, null)
 
-                // 对于 Content URI，我们无法直接获得绝对路径，但可以尝试
-                // 注意：这并非100%可靠，但对于大多数情况是有效的
-                filePath = getPathFromUri(appContext, newImageUri)
-
-
-            } else {
-                val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-                val vflowDir = File(picturesDir, "vFlow")
-                if (!vflowDir.exists()) vflowDir.mkdirs()
-
-                val imageFile = File(vflowDir, fileName)
-                FileOutputStream(imageFile).use { outputStream ->
-                    inputStream.use { input -> input.copyTo(outputStream) }
-                }
-
-                // 通知媒体库扫描新文件
-                val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
-                newImageUri = Uri.fromFile(imageFile)
-                mediaScanIntent.data = newImageUri
-                appContext.sendBroadcast(mediaScanIntent)
-
-                filePath = imageFile.absolutePath
-            }
-
-
-            onProgress(ProgressUpdate("图片已保存至: $filePath"))
-            return ExecutionResult.Success(
-                mapOf(
-                    "success" to VBoolean(true),
-                    "file_path" to VString(filePath ?: newImageUri.toString()) // 如果路径获取失败，回退到URI
+                onProgress(ProgressUpdate("图片已保存至: $filePath"))
+                ExecutionResult.Success(
+                    mapOf(
+                        "success" to VBoolean(true),
+                        "file_path" to VString(filePath ?: newImageUri.toString()) // 如果路径获取失败，回退到URI
+                    )
                 )
-            )
+            }
 
         } catch (e: Exception) {
             return ExecutionResult.Failure(
@@ -193,10 +202,17 @@ class SaveImageModule : BaseModule() {
     }
 
 
-    private fun getMimeTypeAndExtension(uri: String): Pair<String, String> {
-        val extension = MimeTypeMap.getFileExtensionFromUrl(uri)?.lowercase(Locale.getDefault()) ?: "jpeg"
-        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "image/jpeg"
-        return mimeType to extension
+    private fun getMimeTypeAndExtension(
+        resolver: ContentResolver,
+        uri: Uri
+    ): Pair<String, String> {
+        val mimeTypeMap = MimeTypeMap.getSingleton()
+        return resolveImageMimeTypeAndExtension(
+            contentMimeType = if (uri.scheme == ContentResolver.SCHEME_CONTENT) resolver.getType(uri) else null,
+            uriExtension = MimeTypeMap.getFileExtensionFromUrl(uri.toString()),
+            mimeTypeFromExtension = mimeTypeMap::getMimeTypeFromExtension,
+            extensionFromMimeType = mimeTypeMap::getExtensionFromMimeType
+        )
     }
 
     private fun getCompressFormat(mimeType: String): Bitmap.CompressFormat {

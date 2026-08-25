@@ -4,9 +4,12 @@ package com.chaomixian.vflow.core.execution
 import com.chaomixian.vflow.core.module.*
 import com.chaomixian.vflow.core.types.basic.*
 import com.chaomixian.vflow.core.types.complex.VCoordinate
+import com.chaomixian.vflow.core.types.complex.VFile
+import com.chaomixian.vflow.core.types.complex.VImage
 import com.chaomixian.vflow.core.types.complex.VScreenElement
 import org.luaj.vm2.LuaTable
 import org.luaj.vm2.LuaValue
+import org.luaj.vm2.lib.jse.CoerceJavaToLua
 
 /**
  * Lua 类型转换器。
@@ -39,6 +42,7 @@ object LuaValueConverter {
             // 列表和字典递归调用自身进行转换
             is VDictionary -> coerceToLua(value.raw)
             is VList -> coerceToLua(value.raw)
+            is VImage, is VFile -> CoerceJavaToLua.coerce(value)
 
             // --- 业务对象转换 ---
             is VScreenElement -> {
@@ -103,6 +107,10 @@ object LuaValueConverter {
                 } else {
                     doubleVal
                 }
+            }
+            value.isuserdata() -> when (val userData = value.touserdata()) {
+                is VImage, is VFile -> userData
+                else -> value.toString()
             }
 
             // --- Table 处理 ---

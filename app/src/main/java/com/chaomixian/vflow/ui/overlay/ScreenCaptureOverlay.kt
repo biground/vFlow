@@ -35,6 +35,23 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+internal suspend fun <T> awaitScreenCaptureOverlayResult(
+    awaitResult: suspend () -> T,
+    cleanup: () -> Unit,
+): T = try {
+    awaitResult()
+} finally {
+    cleanup()
+}
+
+internal fun removeScreenCaptureOverlayViews(
+    removeFab: () -> Unit,
+    removeCrop: () -> Unit,
+) {
+    try { removeFab() } catch (_: Exception) {}
+    try { removeCrop() } catch (_: Exception) {}
+}
+
 /**
  * 悬浮截图覆盖层。
  * 提供悬浮按钮用于截图，截图后可框选区域。
@@ -73,10 +90,13 @@ class ScreenCaptureOverlay(
         activeOverlay?.takeIf { it !== this }?.cancelActive()
         activeOverlay = this
         resultDeferred = CompletableDeferred()
-        showFloatingButton()
-        val result = resultDeferred?.await()
-        dismiss()
-        return result
+        return awaitScreenCaptureOverlayResult(
+            awaitResult = {
+                showFloatingButton()
+                resultDeferred?.await()
+            },
+            cleanup = ::dismiss,
+        )
     }
 
     private fun cancelActive() {
@@ -517,18 +537,16 @@ class ScreenCaptureOverlay(
             activeOverlay = null
         }
         scope.cancel()
-        try {
-            if (fabRoot != null) {
-                windowManager.removeView(fabRoot)
+        removeScreenCaptureOverlayViews(
+            removeFab = {
+                fabRoot?.let { windowManager.removeView(it) }
                 fabRoot = null
-            }
-            if (cropRoot != null) {
-                windowManager.removeView(cropRoot)
+            },
+            removeCrop = {
+                cropRoot?.let { windowManager.removeView(it) }
                 cropRoot = null
-            }
-        } catch (e: Exception) {
-            // 忽略
-        }
+            },
+        )
 
         cropView = null
         cropToolbar = null

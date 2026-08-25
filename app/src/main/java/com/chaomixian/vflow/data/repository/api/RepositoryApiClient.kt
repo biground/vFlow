@@ -39,21 +39,21 @@ object RepositoryApiClient {
                 .url(WORKFLOW_INDEX_URL)
                 .build()
 
-            val response = client.newCall(request).execute()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("获取工作流索引失败: ${response.code}")
+                    )
+                }
 
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(
-                    IOException("获取工作流索引失败: ${response.code}")
-                )
+                val json = response.body?.string()
+                    ?: return@withContext Result.failure(
+                        IOException("响应体为空")
+                    )
+
+                val index = gson.fromJson(json, RepoIndex::class.java)
+                Result.success(index)
             }
-
-            val json = response.body?.string()
-                ?: return@withContext Result.failure(
-                    IOException("响应体为空")
-                )
-
-            val index = gson.fromJson(json, RepoIndex::class.java)
-            Result.success(index)
 
         } catch (e: IOException) {
             Result.failure(e)
@@ -73,21 +73,21 @@ object RepositoryApiClient {
                 .url(MODULE_INDEX_URL)
                 .build()
 
-            val response = client.newCall(request).execute()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("获取模块索引失败: ${response.code}")
+                    )
+                }
 
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(
-                    IOException("获取模块索引失败: ${response.code}")
-                )
+                val json = response.body?.string()
+                    ?: return@withContext Result.failure(
+                        IOException("响应体为空")
+                    )
+
+                val index = gson.fromJson(json, RepoModuleIndex::class.java)
+                Result.success(index)
             }
-
-            val json = response.body?.string()
-                ?: return@withContext Result.failure(
-                    IOException("响应体为空")
-                )
-
-            val index = gson.fromJson(json, RepoModuleIndex::class.java)
-            Result.success(index)
 
         } catch (e: IOException) {
             Result.failure(e)
@@ -108,20 +108,20 @@ object RepositoryApiClient {
                 .url(downloadUrl)
                 .build()
 
-            val response = client.newCall(request).execute()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("下载工作流失败: ${response.code}")
+                    )
+                }
 
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(
-                    IOException("下载工作流失败: ${response.code}")
-                )
+                val json = response.body?.string()
+                    ?: return@withContext Result.failure(
+                        IOException("响应体为空")
+                    )
+
+                Result.success(json)
             }
-
-            val json = response.body?.string()
-                ?: return@withContext Result.failure(
-                    IOException("响应体为空")
-                )
-
-            Result.success(json)
 
         } catch (e: IOException) {
             Result.failure(e)
@@ -142,20 +142,20 @@ object RepositoryApiClient {
                 .url(downloadUrl)
                 .build()
 
-            val response = client.newCall(request).execute()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("下载模块失败: ${response.code}")
+                    )
+                }
 
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(
-                    IOException("下载模块失败: ${response.code}")
-                )
+                val bytes = response.body?.bytes()
+                    ?: return@withContext Result.failure(
+                        IOException("响应体为空")
+                    )
+
+                Result.success(bytes)
             }
-
-            val bytes = response.body?.bytes()
-                ?: return@withContext Result.failure(
-                    IOException("响应体为空")
-                )
-
-            Result.success(bytes)
 
         } catch (e: IOException) {
             Result.failure(e)

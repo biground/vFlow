@@ -280,7 +280,7 @@
 
         <service
             android:name=".ui.float.WorkflowsFloatPanelService"
-            android:exported="true" />
+            android:exported="false" />
 
         <service
             android:name=".ui.float.DynamicFloatWindowService"

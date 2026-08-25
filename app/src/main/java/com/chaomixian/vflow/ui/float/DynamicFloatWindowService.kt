@@ -244,12 +244,8 @@ class DynamicFloatWindowService : Service() {
         val currentSessionId = sessionId ?: return
 
         // 发送 "closed" 事件（与 DynamicUiActivity.onDestroy() 行为一致）
-        serviceScope.launch {
-            // TODO: 收集所有组件值
-            val allValues = emptyMap<String, Any?>()
-            UiSessionBus.emitEvent(UiEvent(currentSessionId, "system", "closed", null, allValues))
-            UiSessionBus.notifyClosed(currentSessionId)
-        }
+        // TODO: 收集所有组件值
+        UiSessionBus.closeSession(currentSessionId, emptyMap())
 
         // 移除悬浮窗视图
         floatView?.let {

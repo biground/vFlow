@@ -31,6 +31,7 @@ import java.util.*
 import android.util.Base64
 import com.chaomixian.vflow.core.types.basic.VNull
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.min
 
 /**
@@ -193,39 +194,36 @@ class FindImageModule : BaseModule() {
         val templateBitmap = loadBitmap(appContext, templateUri)
             ?: return ExecutionResult.Failure("加载失败", "无法加载模板图片。")
 
-        // 检查是否有外部输入的截图
-        val externalScreenshotVar = context.getVariableAsImage("screenshot_uri")
-        val screenBitmap = if (externalScreenshotVar != null) {
-            onProgress(ProgressUpdate("正在使用外部截图..."))
-            loadBitmap(appContext, externalScreenshotVar.uriString)
-                ?: return ExecutionResult.Failure("加载失败", "无法加载外部截图。")
-        } else {
-            onProgress(ProgressUpdate("正在截取屏幕..."))
-            val screenshotUri = captureScreen(appContext, context.workDir)
-            if (screenshotUri == null) {
-                templateBitmap.recycle()
-                return ExecutionResult.Failure("截图失败", "无法截取屏幕，请检查 Shizuku 或 Root 权限。")
+        var screenBitmap: Bitmap? = null
+        val matches = try {
+            // 检查是否有外部输入的截图
+            val externalScreenshotVar = context.getVariableAsImage("screenshot_uri")
+            val acquiredScreenBitmap = if (externalScreenshotVar != null) {
+                onProgress(ProgressUpdate("正在使用外部截图..."))
+                loadBitmap(appContext, externalScreenshotVar.uriString)
+                    ?: return ExecutionResult.Failure("加载失败", "无法加载外部截图。")
+            } else {
+                onProgress(ProgressUpdate("正在截取屏幕..."))
+                val screenshotUri = captureScreen(appContext, context.workDir)
+                    ?: return ExecutionResult.Failure("截图失败", "无法截取屏幕，请检查 Shizuku 或 Root 权限。")
+                val bitmap = loadBitmap(appContext, screenshotUri.toString())
+                    ?: return ExecutionResult.Failure("加载失败", "无法加载截图。")
+                // 清理临时截图文件
+                try {
+                    File(screenshotUri.path ?: "").delete()
+                } catch (e: Exception) { }
+                bitmap
             }
-            val bitmap = loadBitmap(appContext, screenshotUri.toString())
-            if (bitmap == null) {
-                templateBitmap.recycle()
-                return ExecutionResult.Failure("加载失败", "无法加载截图。")
+            screenBitmap = acquiredScreenBitmap
+
+            onProgress(ProgressUpdate("正在进行图片匹配 (模板: ${templateBitmap.width}x${templateBitmap.height})..."))
+
+            withContext(Dispatchers.Default) {
+                OpenCVImageMatcher.findAll(acquiredScreenBitmap, templateBitmap, maxDiffPercent)
             }
-            // 清理临时截图文件
-            try {
-                File(screenshotUri.path ?: "").delete()
-            } catch (e: Exception) { }
-            bitmap
+        } finally {
+            releaseFindImageBitmaps(templateBitmap, screenBitmap)
         }
-
-        onProgress(ProgressUpdate("正在进行图片匹配 (模板: ${templateBitmap.width}x${templateBitmap.height})..."))
-
-        val matches = withContext(Dispatchers.Default) {
-            OpenCVImageMatcher.findAll(screenBitmap, templateBitmap, maxDiffPercent)
-        }
-
-        templateBitmap.recycle()
-        screenBitmap.recycle()
 
         val outputs = mutableMapOf<String, Any?>()
         outputs["count"] = VNumber(matches.size.toDouble())
@@ -298,7 +296,7 @@ class FindImageModule : BaseModule() {
                 }
             }
         } catch (e: Exception) {
-            DebugLogger.e("FindImageModule", "加载图片失败: $dataString", e)
+            DebugLogger.e("FindImageModule", "加载图片失败: data_length=${dataString.length}, error_type=${e.javaClass.simpleName}")
             null
         }
     }
@@ -332,6 +330,15 @@ class FindImageModule : BaseModule() {
     }
 }
 
+internal fun releaseFindImageBitmaps(
+    templateBitmap: Bitmap,
+    screenBitmap: Bitmap?,
+    recycle: (Bitmap) -> Unit = { it.recycle() },
+) {
+    screenBitmap?.let(recycle)
+    recycle(templateBitmap)
+}
+
 /**
  * 模板匹配结果
  */
@@ -344,6 +351,84 @@ data class MatchResult(
 ) {
     val centerX: Int get() = x + width / 2
     val centerY: Int get() = y + height / 2
+}
+
+private const val FIND_IMAGE_QUICK_CHECK_POINT_COUNT = 5
+
+internal fun findImageQuickCheckDiff(
+    sourcePixels: IntArray,
+    sourceWidth: Int,
+    templatePixels: IntArray,
+    templateWidth: Int,
+    templateHeight: Int,
+    offsetX: Int,
+    offsetY: Int,
+): Int {
+    var totalDiff = 0
+    repeat(FIND_IMAGE_QUICK_CHECK_POINT_COUNT) { point ->
+        val tx = when (point) {
+            0, 2 -> 0
+            1, 3 -> templateWidth - 1
+            else -> templateWidth / 2
+        }
+        val ty = when (point) {
+            0, 1 -> 0
+            2, 3 -> templateHeight - 1
+            else -> templateHeight / 2
+        }
+        val sourcePixel = sourcePixels[(offsetY + ty) * sourceWidth + offsetX + tx]
+        val templatePixel = templatePixels[ty * templateWidth + tx]
+        totalDiff += abs(((sourcePixel shr 16) and 0xFF) - ((templatePixel shr 16) and 0xFF))
+        totalDiff += abs(((sourcePixel shr 8) and 0xFF) - ((templatePixel shr 8) and 0xFF))
+        totalDiff += abs((sourcePixel and 0xFF) - (templatePixel and 0xFF))
+    }
+    return totalDiff
+}
+
+internal fun suppressOverlappingFindImageMatches(
+    matches: List<MatchResult>,
+    templateWidth: Int,
+    templateHeight: Int,
+): List<MatchResult> {
+    if (matches.isEmpty()) return emptyList()
+
+    val sorted = matches.sortedBy { it.diffRatio }
+    val overlapWidth = templateWidth * 0.8
+    val overlapHeight = templateHeight * 0.8
+    val cellWidth = ceil(overlapWidth).toInt().coerceAtLeast(1)
+    val cellHeight = ceil(overlapHeight).toInt().coerceAtLeast(1)
+    val columnCount = sorted.maxOf { it.x / cellWidth } + 1
+    val rowCount = sorted.maxOf { it.y / cellHeight } + 1
+    val acceptedByCell = IntArray(columnCount * rowCount) { -1 }
+    val result = mutableListOf<MatchResult>()
+
+    for (candidate in sorted) {
+        val cellX = candidate.x / cellWidth
+        val cellY = candidate.y / cellHeight
+        var overlaps = false
+
+        neighbor@ for (nearY in (cellY - 1).coerceAtLeast(0)..(cellY + 1).coerceAtMost(rowCount - 1)) {
+            for (nearX in (cellX - 1).coerceAtLeast(0)..(cellX + 1).coerceAtMost(columnCount - 1)) {
+                val acceptedIndex = acceptedByCell[nearY * columnCount + nearX]
+                if (acceptedIndex < 0) continue
+
+                val accepted = result[acceptedIndex]
+                if (abs(accepted.x - candidate.x) < overlapWidth &&
+                    abs(accepted.y - candidate.y) < overlapHeight
+                ) {
+                    overlaps = true
+                    break@neighbor
+                }
+            }
+        }
+
+        if (!overlaps) {
+            acceptedByCell[cellY * columnCount + cellX] = result.size
+            result.add(candidate)
+        }
+    }
+
+    return result
 }
 
 /**
@@ -415,7 +500,7 @@ object ImageMatcher {
         }
 
         // 非极大值抑制，并按相似度排序返回
-        return nonMaxSuppression(matches, templateWidth, templateHeight)
+        return suppressOverlappingFindImageMatches(matches, templateWidth, templateHeight)
     }
 
     /**
@@ -431,33 +516,18 @@ object ImageMatcher {
         offsetY: Int,
         maxDiffPercent: Double
     ): Boolean {
-        // 检查5个关键点：四个角 + 中心
-        val checkPoints = listOf(
-            0 to 0,                                           // 左上
-            templateWidth - 1 to 0,                           // 右上
-            0 to templateHeight - 1,                          // 左下
-            templateWidth - 1 to templateHeight - 1,          // 右下
-            templateWidth / 2 to templateHeight / 2           // 中心
+        val totalDiff = findImageQuickCheckDiff(
+            sourcePixels,
+            sourceWidth,
+            templatePixels,
+            templateWidth,
+            templateHeight,
+            offsetX,
+            offsetY,
         )
-
-        var totalDiff = 0
         val maxAllowedDiff = (255 * 3 * maxDiffPercent * 2).toInt()  // 放宽一点
 
-        for ((tx, ty) in checkPoints) {
-            val sourceIdx = (offsetY + ty) * sourceWidth + (offsetX + tx)
-            val templateIdx = ty * templateWidth + tx
-
-            val sp = sourcePixels[sourceIdx]
-            val tp = templatePixels[templateIdx]
-
-            val dr = abs(((sp shr 16) and 0xFF) - ((tp shr 16) and 0xFF))
-            val dg = abs(((sp shr 8) and 0xFF) - ((tp shr 8) and 0xFF))
-            val db = abs((sp and 0xFF) - (tp and 0xFF))
-
-            totalDiff += dr + dg + db
-        }
-
-        return totalDiff <= maxAllowedDiff * checkPoints.size
+        return totalDiff <= maxAllowedDiff * FIND_IMAGE_QUICK_CHECK_POINT_COUNT
     }
 
     /**
@@ -559,34 +629,4 @@ object ImageMatcher {
         }
     }
 
-    /**
-     * 非极大值抑制
-     * 返回按相似度排序的结果（差异最小的在前面）
-     */
-    private fun nonMaxSuppression(
-        matches: List<MatchResult>,
-        templateWidth: Int,
-        templateHeight: Int
-    ): List<MatchResult> {
-        if (matches.isEmpty()) return emptyList()
-
-        // 按差异比例升序排序（差异越小越好，即最相似的在前面）
-        val sorted = matches.sortedBy { it.diffRatio }.toMutableList()
-        val result = mutableListOf<MatchResult>()
-
-        while (sorted.isNotEmpty()) {
-            val best = sorted.removeAt(0)
-            result.add(best)
-
-            // 移除重叠的匹配
-            sorted.removeAll { other ->
-                val dx = abs(best.x - other.x)
-                val dy = abs(best.y - other.y)
-                dx < templateWidth * 0.8 && dy < templateHeight * 0.8
-            }
-        }
-
-        // 返回时保持按相似度排序
-        return result.sortedBy { it.diffRatio }
-    }
 }

@@ -611,7 +611,7 @@ class IBluetoothManagerWrapper : ServiceWrapper("bluetooth_manager", "android.bl
 
         // 首先尝试使用 isEnabled 方法
         if (isEnabledMethod != null) {
-            return try {
+            try {
                 Logger.debug("BluetoothManager", "Using isEnabled method...")
                 val paramCount = isEnabledMethod!!.parameterTypes.size
                 Logger.debug("BluetoothManager", "isEnabled has $paramCount parameters")
@@ -633,17 +633,15 @@ class IBluetoothManagerWrapper : ServiceWrapper("bluetooth_manager", "android.bl
                     isEnabledMethod!!.invoke(serviceInterface, *args) as? Boolean ?: false
                 }
                 Logger.debug("BluetoothManager", "isEnabled result: $result")
-                result
+                return result
             } catch (e: Exception) {
                 Logger.error("BluetoothManager", "isEnabled failed: ${e.message}", e)
-                // 继续尝试其他方法
-                false
             }
         }
 
         // 如果 isEnabled 不存在或失败，尝试使用 getState 方法
         if (getStateMethod != null) {
-            return try {
+            try {
                 Logger.debug("BluetoothManager", "Using getState method...")
                 val state = getStateMethod!!.invoke(serviceInterface) as? Int ?: -1
                 Logger.debug("BluetoothManager", "getState result: $state")
@@ -651,10 +649,9 @@ class IBluetoothManagerWrapper : ServiceWrapper("bluetooth_manager", "android.bl
                 // STATE_OFF = 10, STATE_TURNING_ON = 11, STATE_ON = 12, STATE_TURNING_OFF = 13
                 val isEnabled = state == 12 // STATE_ON
                 Logger.info("BluetoothManager", "Bluetooth enabled: $isEnabled (state=$state)")
-                isEnabled
+                return isEnabled
             } catch (e: Exception) {
                 Logger.error("BluetoothManager", "getState failed: ${e.message}", e)
-                false
             }
         }
 

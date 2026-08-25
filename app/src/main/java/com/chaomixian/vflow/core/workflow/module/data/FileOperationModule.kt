@@ -32,6 +32,20 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.charset.Charset
 
+private const val SHELL_FILE_CONTENT_MARKER = "__VFLOW_FILE_CONTENT__"
+
+internal fun resolveFileReadBufferSize(value: Any?): Int =
+    ((value as? Number)?.toLong() ?: 8192L).coerceIn(1024L, 65536L).toInt()
+
+internal fun extractShellFileReadPayload(output: String): String? =
+    output.trim().takeIf { it.startsWith(SHELL_FILE_CONTENT_MARKER) }
+        ?.removePrefix(SHELL_FILE_CONTENT_MARKER)?.trim()
+
+internal fun resolveFileCreationTarget(directory: File, fileName: String): File? {
+    if (fileName.isEmpty() || fileName == "." || fileName == ".." || File.separatorChar in fileName) return null
+    return File(directory, fileName)
+}
+
 /**
  * 文件操作模块
  * 支持文件的读取、写入、追加、删除操作
@@ -374,7 +388,7 @@ class FileOperationModule : BaseModule() {
                 val filePath = resolvePathInput(rawFilePath) { VariableResolver.resolve(it, context) }
                     ?: return ExecutionResult.Failure(appContext.getString(R.string.error_vflow_data_file_operation_execution_error), appContext.getString(R.string.error_vflow_data_file_operation_invalid_file_path))
                 val encoding = currentStep.parameters["encoding_read"] as? String ?: "UTF-8"
-                val bufferSize = (currentStep.parameters["buffer_size"] as? Number)?.toInt() ?: 8192
+                val bufferSize = resolveFileReadBufferSize(currentStep.parameters["buffer_size"])
                 val mode = getExecutionMode(currentStep.parameters["mode"] as? String)
 
                 executeRead(context.applicationContext, filePath, encoding, bufferSize, mode, onProgress)
@@ -779,7 +793,11 @@ class FileOperationModule : BaseModule() {
             return ExecutionResult.Failure(context.getString(R.string.error_vflow_data_file_operation_create_failed), context.getString(R.string.error_vflow_data_file_operation_path_not_directory, dirPath))
         }
 
-        val newFile = java.io.File(directory, fileName)
+        val newFile = resolveFileCreationTarget(directory, fileName)
+            ?: return ExecutionResult.Failure(
+                context.getString(R.string.error_vflow_data_file_operation_create_failed),
+                context.getString(R.string.error_vflow_data_file_operation_cannot_create_file)
+            )
 
         // 检查文件是否已存在
         if (newFile.exists()) {
@@ -848,7 +866,8 @@ class FileOperationModule : BaseModule() {
             )
         val shellMode = toShellMode(mode)
         val command = "if [ ! -f ${shellQuote(normalizedPath)} ]; then echo '__VFLOW_NOT_FILE__'; " +
-            "elif ${buildBase64EncodeFileCommand(normalizedPath)}; then :; else echo '__VFLOW_READ_FAILED__' >&2; exit 1; fi"
+            "elif printf %s ${shellQuote(SHELL_FILE_CONTENT_MARKER)} && ${buildBase64EncodeFileCommand(normalizedPath)}; " +
+            "then :; else echo '__VFLOW_READ_FAILED__' >&2; exit 1; fi"
         val result = ShellManager.execShellCommandWithResult(context, command, shellMode)
         if (!result.success) {
             return ExecutionResult.Failure(
@@ -863,7 +882,12 @@ class FileOperationModule : BaseModule() {
                 context.getString(R.string.error_vflow_data_file_operation_open_failed)
             )
         }
-        val contentBytes = Base64.decode(output, Base64.DEFAULT)
+        val payload = extractShellFileReadPayload(output)
+            ?: return ExecutionResult.Failure(
+                context.getString(R.string.error_vflow_data_file_operation_execution_error),
+                context.getString(R.string.error_vflow_data_file_operation_open_failed)
+            )
+        val contentBytes = Base64.decode(payload, Base64.DEFAULT)
         val content = contentBytes.toString(Charset.forName(encoding))
         val file = File(normalizedPath)
         onProgress(ProgressUpdate(context.getString(R.string.progress_vflow_data_file_operation_read_complete), 100))
@@ -983,7 +1007,11 @@ class FileOperationModule : BaseModule() {
                 context.getString(R.string.error_vflow_data_file_operation_execution_error),
                 context.getString(R.string.error_vflow_data_file_operation_invalid_directory_path, directoryPath)
             )
-        val targetPath = File(normalizedDirectoryPath, fileName).absolutePath
+        val targetPath = resolveFileCreationTarget(File(normalizedDirectoryPath), fileName)?.absolutePath
+            ?: return ExecutionResult.Failure(
+                context.getString(R.string.error_vflow_data_file_operation_create_failed),
+                context.getString(R.string.error_vflow_data_file_operation_cannot_create_file)
+            )
         val encodedContent = Base64.encodeToString(content.toByteArray(Charset.forName(encoding)), Base64.NO_WRAP)
         val command = buildString {
             append("[ -d ")

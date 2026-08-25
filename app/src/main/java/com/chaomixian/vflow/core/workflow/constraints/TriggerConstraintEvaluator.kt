@@ -4,6 +4,7 @@ import com.chaomixian.vflow.core.logging.DebugLogger
 import com.chaomixian.vflow.core.logging.WorkflowDiagnosticLogFormatter
 import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import kotlinx.coroutines.CancellationException
 
 object TriggerConstraintEvaluator {
     private const val TAG = "TriggerConstraintEvaluator"
@@ -60,9 +61,11 @@ object TriggerConstraintEvaluator {
                 "constraint-evaluate-start cost=${module.constraintCost} " +
                     describeConstraint(constraintStep)
             )
-            val result = runCatching {
+            val result = try {
                 module.evaluateConstraint(context, constraintStep)
-            }.getOrElse { error ->
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
                 ConstraintResult.blocked("约束评估失败：${error.message ?: error::class.java.simpleName}")
             }
 

@@ -4,10 +4,12 @@ import com.chaomixian.vflow.core.module.ActionMetadata
 import com.chaomixian.vflow.core.module.BaseModule
 import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.workflow.model.ActionStep
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,10 +113,31 @@ class TriggerConstraintEvaluatorTest {
         assertTrue(result.allowed)
     }
 
+    @Test
+    fun `cancellation from constraint evaluation is propagated`() {
+        ModuleRegistry.register(
+            FakeConstraintModule(
+                id = "test.constraint.cancel",
+                allowed = true,
+                failure = CancellationException("handler stopped")
+            )
+        )
+
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                TriggerConstraintEvaluator.evaluateConstraints(
+                    context = ConstraintEvaluationContext(),
+                    constraints = listOf(ActionStep("test.constraint.cancel", emptyMap()))
+                )
+            }
+        }
+    }
+
     private class FakeConstraintModule(
         override val id: String,
         private val allowed: Boolean,
-        override val constraintCost: ConstraintCost = ConstraintCost.LOW
+        override val constraintCost: ConstraintCost = ConstraintCost.LOW,
+        private val failure: Throwable? = null
     ) : BaseModule(), ConstraintModule {
         override val metadata = ActionMetadata(
             name = id,
@@ -128,6 +151,7 @@ class TriggerConstraintEvaluatorTest {
             context: ConstraintEvaluationContext,
             step: ActionStep
         ): ConstraintResult {
+            failure?.let { throw it }
             return if (allowed) {
                 ConstraintResult.allowed()
             } else {

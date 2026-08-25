@@ -289,10 +289,10 @@ class BarkPushModule : BaseModule() {
                     proxyAddress
                 ).build()
 
-                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_bark_push_sending, requestUrl)))
                 val request = Request.Builder().url(requestUrl).post(requestBody).build()
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string().orEmpty()
+                onProgress(ProgressUpdate(appContext.getString(R.string.msg_vflow_network_bark_push_sending, summarizeNetworkEndpoint(request.url))))
+                val response = client.newCall(request).awaitResponseSnapshot()
+                val responseBody = response.body.orEmpty()
                 val parsed = parseBarkPushResponse(responseBody)
 
                 if (!response.isSuccessful) {
@@ -352,6 +352,7 @@ class BarkPushModule : BaseModule() {
                     e.message ?: appContext.getString(R.string.error_vflow_network_bark_push_unknown_error)
                 )
             } catch (e: Exception) {
+                rethrowNetworkCancellation(e)
                 ExecutionResult.Failure(
                     appContext.getString(R.string.error_vflow_network_bark_push_execution_failed),
                     e.localizedMessage ?: appContext.getString(R.string.error_vflow_network_bark_push_unknown_error)

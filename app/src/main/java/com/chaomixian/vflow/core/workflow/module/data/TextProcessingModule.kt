@@ -165,19 +165,13 @@ class TextProcessingModule : BaseModule() {
         val suffix = VariableResolver.resolve(context.getVariableAsString("join_suffix", ""), context)
         val delimiter = VariableResolver.resolve(context.getVariableAsString("join_delimiter", ","), context)
 
-        // 列表变量通常直接引用，使用 resolveValue
-        val rawList = context.getVariable("join_list")
-        val listToJoin = if (rawList is String) {
-            (VariableResolver.resolveValue(rawList, context) as? VList)?.raw ?: (VariableResolver.resolveValue(rawList, context) as? List<*>)
-        } else {
-            (rawList as? List<*>)
-        }
+        val listToJoin = context.getVariableAsList("join_list")?.raw
 
         if (listToJoin == null) {
             return ExecutionResult.Failure(appContext.getString(R.string.error_vflow_data_text_processing_input_error), appContext.getString(R.string.error_vflow_data_text_processing_need_list))
         }
 
-        val joinedString = listToJoin.joinToString(separator = delimiter, prefix = prefix, postfix = suffix)
+        val joinedString = listToJoin.joinToString(separator = delimiter, prefix = prefix, postfix = suffix) { it.asString() }
         return ExecutionResult.Success(mapOf("result_text" to VString(joinedString)))
     }
 

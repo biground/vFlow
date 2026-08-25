@@ -23,14 +23,19 @@ import com.chaomixian.vflow.core.types.complex.VScreenElement
 import com.chaomixian.vflow.core.module.ModuleRegistry
 import com.chaomixian.vflow.core.utils.VFlowImeManager
 import com.chaomixian.vflow.core.utils.VirtualDisplayManager
+import com.chaomixian.vflow.core.utils.dispatchGestureAndAwait
 import com.chaomixian.vflow.services.ServiceStateBus
 import com.chaomixian.vflow.services.ShellManager
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.ArrayDeque
 import kotlin.math.abs
 import kotlin.random.Random
+
+internal fun quoteAgentShellArgument(value: String): String = "'${value.replace("'", "'\\''")}'"
+
+internal fun agentGlobalActionResult(success: Boolean): String =
+    if (success) "Success: 执行了按键。" else "Failed: 无法执行按键。"
 
 /**
  * Agent 专用工具集。
@@ -98,7 +103,11 @@ class AgentTools(private val context: ExecutionContext) {
         if (targetDisplayId > 0 && ShellManager.isShizukuActive(appContext)) {
             // 简单的防冲突策略：先杀后启
             DebugLogger.d(TAG, "为了在虚拟屏幕启动，正在停止主屏可能存在的实例: $targetPackage")
-            ShellManager.execShellCommand(appContext, "am force-stop $targetPackage", ShellManager.ShellMode.AUTO)
+            ShellManager.execShellCommand(
+                appContext,
+                "am force-stop ${quoteAgentShellArgument(targetPackage)}",
+                ShellManager.ShellMode.AUTO
+            )
             delay(500) // 等待停止
         }
 
@@ -113,7 +122,7 @@ class AgentTools(private val context: ExecutionContext) {
                 // --display <id>: 指定屏幕
                 // -f 0x10000000: FLAG_ACTIVITY_NEW_TASK
                 val displayFlag = if (targetDisplayId > 0) "--display $targetDisplayId" else ""
-                val cmd = "am start -W $displayFlag -n $component -f 0x10000000"
+                val cmd = "am start -W $displayFlag -n ${quoteAgentShellArgument(component)} -f 0x10000000"
 
                 DebugLogger.d(TAG, "执行 Shell 启动命令: $cmd")
                 val result = ShellManager.execShellCommand(appContext, cmd, ShellManager.ShellMode.AUTO)
@@ -191,12 +200,7 @@ class AgentTools(private val context: ExecutionContext) {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
                 .build()
-            val deferred = CompletableDeferred<Boolean>()
-            service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-                override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-            }, null)
-            if (deferred.await()) return "Success: Long Pressed at ($x, $y)."
+            if (service.dispatchGestureAndAwait(gesture)) return "Success: Long Pressed at ($x, $y)."
         }
         // Shell 回退
         if (ShellManager.isShizukuActive(appContext)) {
@@ -235,12 +239,7 @@ class AgentTools(private val context: ExecutionContext) {
                 .addStroke(stroke2)
                 .build()
 
-            val deferred = CompletableDeferred<Boolean>()
-            service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-                override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-            }, null)
-            if (deferred.await()) return "Success: Double Tapped at ($x, $y)."
+            if (service.dispatchGestureAndAwait(gesture)) return "Success: Double Tapped at ($x, $y)."
         }
 
         // Shell 回退 (模拟两次 tap)
@@ -260,7 +259,7 @@ class AgentTools(private val context: ExecutionContext) {
      * 3. OCR 视觉查找 (最终兜底，专门对付微信/游戏等非标准UI)
      */
     suspend fun clickElement(target: String): String {
-        DebugLogger.d(TAG, "Agent请求点击元素(文本/ID): $target Display: $targetDisplayId")
+        DebugLogger.d(TAG, "Agent请求点击元素(文本/ID): target_length=${target.length} Display: $targetDisplayId")
         val service = ServiceStateBus.getAccessibilityService()
 
         // 虚拟屏幕暂不支持无障碍查找（除非遍历 Windows，这里简化为直接走 OCR 或 失败）
@@ -320,7 +319,7 @@ class AgentTools(private val context: ExecutionContext) {
         }
 
         // --- 阶段 2: OCR 视觉查找 (无障碍失效时回落) ---
-        DebugLogger.w(TAG, "无障碍查找失败(或处于虚拟屏幕)，启动 OCR 视觉定位: $target")
+        DebugLogger.w(TAG, "无障碍查找失败(或处于虚拟屏幕)，启动 OCR 视觉定位: target_length=${target.length}")
         if (clickByOCR(target)) {
             return "Success: 无障碍树中未找到，但通过 OCR 视觉识别并点击了 '$target'。"
         }
@@ -454,7 +453,7 @@ class AgentTools(private val context: ExecutionContext) {
             magicVariables = ocrMagicVars
         )
 
-        DebugLogger.d(TAG, "正在执行 OCR 查找: $targetText")
+        DebugLogger.d(TAG, "正在执行 OCR 查找: target_length=${targetText.length}")
         val ocrRes = ocrModule.execute(ocrContext) { }
 
         if (ocrRes is ExecutionResult.Success) {
@@ -464,15 +463,15 @@ class AgentTools(private val context: ExecutionContext) {
                 if (firstMatch != null) {
                     val x = firstMatch.bounds.centerX()
                     val y = firstMatch.bounds.centerY()
-                    DebugLogger.i(TAG, "OCR 找到 '$targetText' 位于 ($x, $y)，正在点击...")
+                    DebugLogger.i(TAG, "OCR 找到目标文本: target_length=${targetText.length}, 位于 ($x, $y)，正在点击...")
                     return clickCoordinates(x, y)
                 }
             }
         } else if (ocrRes is ExecutionResult.Failure) {
-            DebugLogger.e(TAG, "OCR 执行失败: ${ocrRes.errorMessage}")
+            DebugLogger.e(TAG, "OCR 执行失败: failure_title=${ocrRes.errorTitle}, error_length=${ocrRes.errorMessage.length}")
         }
 
-        DebugLogger.w(TAG, "OCR 未找到文本: $targetText")
+        DebugLogger.w(TAG, "OCR 未找到文本: target_length=${targetText.length}")
         return false
     }
 
@@ -538,12 +537,7 @@ class AgentTools(private val context: ExecutionContext) {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 50))
                 .build()
-            val deferred = CompletableDeferred<Boolean>()
-            service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-                override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-            }, null)
-            if (deferred.await()) return true
+            if (service.dispatchGestureAndAwait(gesture)) return true
         }
         if (ShellManager.isShizukuActive(appContext)) {
             val result = ShellManager.execShellCommand(appContext, "input tap $x $y", ShellManager.ShellMode.AUTO)
@@ -569,8 +563,8 @@ class AgentTools(private val context: ExecutionContext) {
         if (targetDisplayId > 0) {
             if (ShellManager.isShizukuActive(appContext)) {
                 // 虚拟屏幕输入简单文本
-                val safeText = text.replace(" ", "%s").replace("\"", "\\\"")
-                val cmd = "input ${getDisplayOption()} text \"$safeText\""
+                val safeText = text.replace(" ", "%s")
+                val cmd = "input ${getDisplayOption()} text ${quoteAgentShellArgument(safeText)}"
                 val result = ShellManager.execShellCommand(appContext, cmd, ShellManager.ShellMode.AUTO)
                 return if (!result.startsWith("Error")) "Success: Shell input to virtual display." else "Failed"
             }
@@ -608,6 +602,7 @@ class AgentTools(private val context: ExecutionContext) {
                 val result = ShellManager.execShellCommand(appContext, "input keyevent 279", ShellManager.ShellMode.AUTO)
                 if (!result.startsWith("Error")) return "Success: 通过 Shell (剪贴板粘贴) 输入了文本 (IME回退)。"
             } catch (e: Exception) {
+                rethrowAgentCancellation(e)
                 DebugLogger.e(TAG, "Shell 粘贴输入失败", e)
             }
         }
@@ -654,12 +649,7 @@ class AgentTools(private val context: ExecutionContext) {
 
         val service = ServiceStateBus.getAccessibilityService() ?: return "Error: 服务未运行。"
         val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 300)).build()
-        val deferred = CompletableDeferred<Boolean>()
-        service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-            override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-        }, null)
-        return if (deferred.await()) "Success: 向 $direction 滚动完成。" else "Failed: 滚动被取消。"
+        return if (service.dispatchGestureAndAwait(gesture)) "Success: 向 $direction 滚动完成。" else "Failed: 滚动被取消。"
     }
 
     suspend fun pressKey(action: String): String {
@@ -683,8 +673,7 @@ class AgentTools(private val context: ExecutionContext) {
             "recents" -> AccessibilityService.GLOBAL_ACTION_RECENTS
             else -> return "Error: 未知按键"
         }
-        service.performGlobalAction(key)
-        return "Success: 执行了按键。"
+        return agentGlobalActionResult(service.performGlobalAction(key))
     }
 
     suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, duration: Long = 300): String {
@@ -707,12 +696,7 @@ class AgentTools(private val context: ExecutionContext) {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
                 .build()
-            val deferred = CompletableDeferred<Boolean>()
-            service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(g: GestureDescription?) { deferred.complete(true) }
-                override fun onCancelled(g: GestureDescription?) { deferred.complete(false) }
-            }, null)
-            if (deferred.await()) return "Success: Swiped from ($startX, $startY) to ($endX, $endY)."
+            if (service.dispatchGestureAndAwait(gesture)) return "Success: Swiped from ($startX, $startY) to ($endX, $endY)."
         }
 
         // Shell 回退

@@ -1042,6 +1042,7 @@
     <string name="error_vflow_variable_random_min_gt_max">Min value cannot be greater than max value</string>
     <string name="error_vflow_variable_random_step_positive">Step must be greater than 0</string>
     <string name="error_vflow_variable_random_param_error">Parameter Error</string>
+    <string name="error_vflow_variable_random_range_invalid">Random range must use representable finite values</string>
     <string name="error_vflow_variable_random_charset_empty">Charset cannot be empty</string>
     <string name="error_vflow_variable_random_unknown_type">Unknown Type</string>
     <string name="error_vflow_variable_random_cannot_create">Cannot create random variable of type \'%s\'</string>
@@ -1346,6 +1347,7 @@
     <string name="error_vflow_network_http_request_url_parse_failed">Cannot parse URL: %s</string>
     <string name="error_vflow_network_http_request_network_error">Network Error</string>
     <string name="error_vflow_network_http_request_unknown_network">Unknown network error</string>
+    <string name="error_vflow_network_http_request_file_body_unavailable">Unable to read the image to upload</string>
     <string name="error_vflow_network_http_request_execution_failed">Execution Failed</string>
     <string name="error_vflow_network_http_request_unknown_error">Unknown error occurred</string>
     <string name="msg_vflow_network_http_request_sending" formatted="false">Sending %s request to %s</string>

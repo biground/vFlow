@@ -11,10 +11,15 @@ class FolderManager(val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("vflow_folders", Context.MODE_PRIVATE)
     private val gson = Gson()
 
+    companion object {
+        @Synchronized
+        internal fun <T> withFolderListMutationLock(block: () -> T): T = block()
+    }
+
     /**
      * 保存或更新文件夹
      */
-    fun saveFolder(folder: WorkflowFolder) {
+    fun saveFolder(folder: WorkflowFolder) = withFolderListMutationLock {
         val folders = getAllFolders().toMutableList()
         val index = folders.indexOfFirst { it.id == folder.id }
         if (index != -1) {
@@ -49,7 +54,7 @@ class FolderManager(val context: Context) {
     /**
      * 删除文件夹
      */
-    fun deleteFolder(id: String) {
+    fun deleteFolder(id: String) = withFolderListMutationLock {
         val folders = getAllFolders().toMutableList()
         folders.removeAll { it.id == id }
         saveAllFolders(folders)

@@ -119,10 +119,8 @@ class DynamicUiActivity : BaseActivity() {
         if (isInteractive) {
             // 交互模式下，返回键视为一个事件，而不是直接关闭 Activity
             // 这样工作流可以决定是关闭还是提示
-            lifecycleScope.launch(Dispatchers.IO) {
-                val allValues = DynamicUiRenderer.collectAllValues()
-                UiSessionBus.emitEvent(UiEvent(sessionId, "system", "back_pressed", null, allValues))
-            }
+            val allValues = DynamicUiRenderer.collectAllValues()
+            UiSessionBus.tryEmitEvent(UiEvent(sessionId, "system", "back_pressed", null, allValues))
             // 同时为了保险，默认行为是关闭。如果需要拦截，可以在这里不做 finish，等待 workflow 指令。
             // 这里我们选择直接关闭，并通知总线
             finish()
@@ -242,11 +240,7 @@ class DynamicUiActivity : BaseActivity() {
         super.onDestroy()
         if (isInteractive && sessionId.isNotEmpty()) {
             // 通知总线窗口已关闭，防止工作流无限等待
-            lifecycleScope.launch(Dispatchers.IO) {
-                val allValues = DynamicUiRenderer.collectAllValues()
-                UiSessionBus.emitEvent(UiEvent(sessionId, "system", "closed", null, allValues))
-                UiSessionBus.notifyClosed(sessionId)
-            }
+            UiSessionBus.closeSession(sessionId, DynamicUiRenderer.collectAllValues())
         }
     }
 }

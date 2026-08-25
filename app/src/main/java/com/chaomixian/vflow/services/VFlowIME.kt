@@ -51,7 +51,7 @@ class VFlowIME : InputMethodService() {
                         val bytes = Base64.decode(base64Text, Base64.DEFAULT)
                         text = String(bytes, Charsets.UTF_8)
                     } catch (e: Exception) {
-                        DebugLogger.e(TAG, "Base64 解码失败: $base64Text", e)
+                        DebugLogger.e(TAG, "Base64 解码失败: length=${base64Text.length}", e)
                     }
                 }
 
@@ -84,7 +84,7 @@ class VFlowIME : InputMethodService() {
     private fun inputText(text: String, performEditorAction: Boolean, keyAction: String) {
         val inputConnection = currentInputConnection ?: return
 
-        DebugLogger.d(TAG, "IME Committing text: $text, keyAction: $keyAction")
+        DebugLogger.d(TAG, "IME Committing text: length=${text.length}, keyAction: $keyAction")
 
         // 1. 提交文本
         // newCursorPosition = 1 表示光标移动到插入文本的后面
