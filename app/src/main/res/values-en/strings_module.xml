@@ -12,6 +12,7 @@
     <string name="category_template">Templates</string>
     <string name="category_feishu">Feishu</string>
     <string name="category_app_integration">App Integrations</string>
+    <string name="category_external_extension">External Extensions</string>
     <string name="category_core">Core (Beta)</string>
     <string name="category_file">File</string>
     <string name="category_shizuku">Shizuku</string>
@@ -2010,6 +2011,26 @@
     <string name="param_vflow_logic_if_start_value2_name">Compare Value 2</string>
     <string name="output_vflow_logic_if_start_result_name">Condition Result</string>
 
+    <!-- vflow.logic.menu -->
+    <string name="module_vflow_logic_menu_start_desc">Show a menu and run the operations for the selected item</string>
+    <string name="module_vflow_logic_menu_start_name">Choose from Menu</string>
+    <string name="param_vflow_logic_menu_start_prompt_name">Prompt</string>
+    <string name="param_vflow_logic_menu_start_items_name">Menu Items</string>
+    <string name="output_vflow_logic_menu_start_selected_item_name">Selected Item</string>
+    <string name="output_vflow_logic_menu_start_selected_item_id_name">Selected Item ID</string>
+    <string name="module_vflow_logic_menu_item_desc">Operations for the selected menu item</string>
+    <string name="module_vflow_logic_menu_item_name">Menu Item</string>
+    <string name="module_vflow_logic_menu_end_desc">End point of the menu block</string>
+    <string name="module_vflow_logic_menu_end_name">End Menu</string>
+
+    <!-- vflow.logic.list.choose -->
+    <string name="module_vflow_logic_list_choose_desc">Choose an item from an input list</string>
+    <string name="module_vflow_logic_list_choose_name">Choose from List</string>
+    <string name="param_vflow_logic_list_choose_prompt_name">Prompt</string>
+    <string name="param_vflow_logic_list_choose_items_name">List</string>
+    <string name="output_vflow_logic_list_choose_selected_item_name">Selected Item</string>
+    <string name="output_vflow_logic_list_choose_selected_index_name">Selected Index</string>
+
     <!-- vflow.logic.jump -->
     <string name="module_vflow_logic_jump_desc">Jump to specified step in workflow and continue execution</string>
     <string name="module_vflow_logic_jump_name">Jump to Step</string>
@@ -2141,6 +2162,8 @@
     <string name="option_vflow_shizuku_shell_command_mode_auto">Auto</string>
     <string name="option_vflow_shizuku_shell_command_mode_root">Root</string>
     <string name="option_vflow_shizuku_shell_command_mode_shizuku">Shizuku</string>
+    <string name="option_vflow_shizuku_shell_command_mode_core">Core</string>
+    <string name="option_vflow_shizuku_shell_command_mode_core_root">Core(Root)</string>
 
     <!-- vflow.shizuku.wechat_shortcuts -->
     <string name="module_vflow_shizuku_wechat_shortcuts_desc">Quick access to WeChat\'s collection code, payment code.</string>
@@ -2368,8 +2391,19 @@
     <string name="module_vflow_ui_component_text_name">Text Display</string>
     <string name="param_vflow_ui_component_text_content_name">Content</string>
     <string name="param_vflow_ui_component_text_key_name">ID (Optional)</string>
-    <string name="output_vflow_ui_component_text_component_name">VUiComponent object (contains all component information)</string>
-    <string name="output_vflow_ui_component_text_id_name">Component ID (for backward compatibility)</string>
+    <string name="output_vflow_ui_component_text_component_name">VUiComponent object (contains all component info)</string>
+    <string name="output_vflow_ui_component_text_id_name">Component ID (backward compatibility)</string>
+
+    <!-- vflow.ui.component_listpicker -->
+    <string name="module_vflow_ui_component_listpicker_desc">Let the user pick one value from a list of options.</string>
+    <string name="module_vflow_ui_component_listpicker_name">List Picker</string>
+    <string name="param_vflow_ui_component_listpicker_key_name">ID (Variable Name)</string>
+    <string name="param_vflow_ui_component_listpicker_label_name">Label</string>
+    <string name="param_vflow_ui_component_listpicker_options_name">Options (one per line)</string>
+    <string name="param_vflow_ui_component_listpicker_default_value_name">Default Selection</string>
+    <string name="param_vflow_ui_component_listpicker_trigger_event_name">Trigger Event on Selection</string>
+    <string name="output_vflow_ui_component_listpicker_component_name">VUiComponent object (contains all component info)</string>
+    <string name="output_vflow_ui_component_listpicker_id_name">Unique identifier of the component</string>
 
     <!-- vflow.ui.float_end -->
     <string name="module_vflow_ui_float_end_desc">Float window lifecycle end.</string>
@@ -3166,6 +3200,8 @@
     <string name="summary_prefix_input_suffix">Input</string>
     <string name="summary_prefix_switch">Switch: </string>
     <string name="summary_prefix_switch_suffix">Switch</string>
+    <string name="summary_prefix_listpicker">List Picker: </string>
+    <string name="summary_prefix_listpicker_suffix">List Picker</string>
     <string name="summary_prefix_display_text">Display text</string>
     <string name="button_select">Select</string>
     <string name="text_yes">Yes</string>
@@ -3200,6 +3236,10 @@
     <string name="summary_vflow_logic_and">and</string>
     <string name="summary_vflow_logic_between">between</string>
     <string name="summary_vflow_logic_else">Else</string>
+    <string name="summary_vflow_logic_menu_prefix">Choose from menu with</string>
+    <string name="summary_vflow_logic_menu_suffix"></string>
+    <string name="summary_vflow_logic_list_choose_prefix">Choose from</string>
+    <string name="summary_vflow_logic_list_choose_suffix"></string>
     <string name="summary_vflow_logic_loop_prefix">Loop</string>
     <string name="summary_vflow_logic_loop_suffix">times</string>
     <string name="summary_vflow_logic_stop_and_return_prefix">Return</string>
@@ -3453,4 +3493,13 @@
     <string name="output_vflow_system_get_pressure_pressure_name">Current Pressure</string>
     <string name="summary_vflow_system_get_pressure_prefix">Get current pressure</string>
     <string name="summary_vflow_core_set_nfc">NFC</string>
+    <string name="error_vflow_external_module_unavailable">Extension unavailable</string>
+    <string name="error_vflow_external_module_missing">Could not find the external app that provides %1$s.</string>
+    <string name="error_vflow_external_module_connect_failed">Could not connect to %1$s.</string>
+    <string name="error_vflow_external_module_timeout_title">Extension timed out</string>
+    <string name="error_vflow_external_module_timeout">%1$s did not return in time.</string>
+    <string name="error_vflow_external_module_failed_title">Extension failed</string>
+    <string name="error_vflow_external_module_failed">The external extension returned a failure.</string>
+    <string name="error_vflow_external_module_exception_title">Extension exception</string>
+    <string name="error_vflow_external_module_unknown">An unknown error occurred.</string>
 </resources>

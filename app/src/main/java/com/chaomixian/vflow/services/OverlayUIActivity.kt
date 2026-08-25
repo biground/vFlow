@@ -184,6 +184,14 @@ class OverlayUIActivity : AppCompatActivity() {
                 val choices = intent.getStringArrayListExtra("choices").orEmpty()
                 showListSelectionDialog(title ?: getString(R.string.module_vflow_device_list_selection_name), choices)
             }
+            "menu_choice" -> {
+                val choices = intent.getStringArrayListExtra("menu_choices")
+                if (choices.isNullOrEmpty()) {
+                    finishWithError()
+                } else {
+                    showMenuChoiceDialog(title ?: getString(R.string.overlay_ui_menu_choice_title), choices)
+                }
+            }
             SpeechToTextOverlayContract.REQUEST_TYPE -> handleSpeechToTextRequest(title)
             "pick_image" -> {
                 pickImageLauncher.launch(
@@ -667,6 +675,14 @@ class OverlayUIActivity : AppCompatActivity() {
             onSelected = { complete(it.id) },
             onCancelled = { cancel() }
         )
+    }
+
+    private fun showMenuChoiceDialog(title: String, choices: List<String>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(choices.toTypedArray()) { _, index -> complete(index) }
+            .setOnCancelListener { cancel() }
+            .show()
     }
 
     /**

@@ -48,6 +48,8 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -71,6 +73,9 @@
         <!-- 查询系统 TTS 引擎，用于朗读文本模块在默认引擎失败时尝试其他已安装引擎 -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="com.chaomixian.vflow.extension.MODULE_PROVIDER" />
         </intent>
     </queries>
 
@@ -307,6 +312,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.chaomixian.vflow.action.STOP_WORKFLOW" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".extension.ExternalModulePackageReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REMOVED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <data android:scheme="package" />
             </intent-filter>
         </receiver>
 

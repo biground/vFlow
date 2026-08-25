@@ -12,6 +12,7 @@
     <string name="category_template">模板</string>
     <string name="category_feishu">飞书</string>
     <string name="category_app_integration">应用集成</string>
+    <string name="category_external_extension">外部拓展</string>
     <string name="category_core">Core (Beta)</string>
     <string name="category_file">文件</string>
     <string name="category_shizuku">Shizuku</string>
@@ -2029,6 +2030,26 @@
     <string name="param_vflow_logic_if_start_value2_name">比较值 2</string>
     <string name="output_vflow_logic_if_start_result_name">条件结果</string>
 
+    <!-- vflow.logic.menu -->
+    <string name="module_vflow_logic_menu_start_desc">显示菜单，并执行所选项目对应的操作</string>
+    <string name="module_vflow_logic_menu_start_name">从菜单中选取</string>
+    <string name="param_vflow_logic_menu_start_prompt_name">提示</string>
+    <string name="param_vflow_logic_menu_start_items_name">菜单项目</string>
+    <string name="output_vflow_logic_menu_start_selected_item_name">所选项目</string>
+    <string name="output_vflow_logic_menu_start_selected_item_id_name">所选项目 ID</string>
+    <string name="module_vflow_logic_menu_item_desc">所选菜单项目的操作</string>
+    <string name="module_vflow_logic_menu_item_name">菜单项目</string>
+    <string name="module_vflow_logic_menu_end_desc">菜单块的结束点</string>
+    <string name="module_vflow_logic_menu_end_name">结束菜单</string>
+
+    <!-- vflow.logic.list.choose -->
+    <string name="module_vflow_logic_list_choose_desc">从传入列表中选择一个项目</string>
+    <string name="module_vflow_logic_list_choose_name">从列表中选取</string>
+    <string name="param_vflow_logic_list_choose_prompt_name">提示</string>
+    <string name="param_vflow_logic_list_choose_items_name">列表</string>
+    <string name="output_vflow_logic_list_choose_selected_item_name">所选项目</string>
+    <string name="output_vflow_logic_list_choose_selected_index_name">所选索引</string>
+
     <!-- vflow.logic.jump -->
     <string name="module_vflow_logic_jump_desc">跳转到工作流的指定步骤并继续执行</string>
     <string name="module_vflow_logic_jump_name">跳转到步骤</string>
@@ -2160,6 +2181,8 @@
     <string name="option_vflow_shizuku_shell_command_mode_auto">自动</string>
     <string name="option_vflow_shizuku_shell_command_mode_root">Root</string>
     <string name="option_vflow_shizuku_shell_command_mode_shizuku">Shizuku</string>
+    <string name="option_vflow_shizuku_shell_command_mode_core">Core</string>
+    <string name="option_vflow_shizuku_shell_command_mode_core_root">Core(Root)</string>
 
     <!-- vflow.shizuku.wechat_shortcuts -->
     <string name="module_vflow_shizuku_wechat_shortcuts_desc">快速访问微信的收款码、付款码等功能。</string>
@@ -2389,6 +2412,17 @@
     <string name="param_vflow_ui_component_text_key_name">ID (可选)</string>
     <string name="output_vflow_ui_component_text_component_name">VUiComponent 对象（包含所有组件信息）</string>
     <string name="output_vflow_ui_component_text_id_name">组件 ID（向后兼容）</string>
+
+    <!-- vflow.ui.component_listpicker -->
+    <string name="module_vflow_ui_component_listpicker_desc">让用户从一组选项中挑选一个值。</string>
+    <string name="module_vflow_ui_component_listpicker_name">列表选择</string>
+    <string name="param_vflow_ui_component_listpicker_key_name">ID (变量名)</string>
+    <string name="param_vflow_ui_component_listpicker_label_name">标签</string>
+    <string name="param_vflow_ui_component_listpicker_options_name">选项 (每行一项)</string>
+    <string name="param_vflow_ui_component_listpicker_default_value_name">默认选中</string>
+    <string name="param_vflow_ui_component_listpicker_trigger_event_name">选中时触发事件</string>
+    <string name="output_vflow_ui_component_listpicker_component_name">VUiComponent 对象（包含所有组件信息）</string>
+    <string name="output_vflow_ui_component_listpicker_id_name">组件唯一标识符</string>
 
     <!-- vflow.ui.float_end -->
     <string name="module_vflow_ui_float_end_desc">悬浮窗生命周期结束。</string>
@@ -3184,6 +3218,8 @@
     <string name="summary_prefix_input_suffix">输入框</string>
     <string name="summary_prefix_switch">开关: </string>
     <string name="summary_prefix_switch_suffix">开关</string>
+    <string name="summary_prefix_listpicker">列表选择: </string>
+    <string name="summary_prefix_listpicker_suffix">列表选择</string>
     <string name="summary_prefix_display_text">显示文本</string>
     <string name="button_select">选择</string>
     <string name="text_yes">是</string>
@@ -3218,6 +3254,10 @@
     <string name="summary_vflow_logic_and">并且</string>
     <string name="summary_vflow_logic_between">之间</string>
     <string name="summary_vflow_logic_else">否则</string>
+    <string name="summary_vflow_logic_menu_prefix">从包含</string>
+    <string name="summary_vflow_logic_menu_suffix">的菜单中选取</string>
+    <string name="summary_vflow_logic_list_choose_prefix">从列表</string>
+    <string name="summary_vflow_logic_list_choose_suffix">中选取</string>
     <string name="summary_vflow_logic_loop_prefix">循环</string>
     <string name="summary_vflow_logic_loop_suffix">次</string>
     <string name="summary_vflow_logic_stop_and_return_prefix">返回</string>
@@ -3452,4 +3492,13 @@
     <string name="output_vflow_system_get_pressure_pressure_name">当前气压</string>
     <string name="summary_vflow_system_get_pressure_prefix">获取当前气压</string>
     <string name="summary_vflow_core_set_nfc">NFC</string>
+    <string name="error_vflow_external_module_unavailable">扩展不可用</string>
+    <string name="error_vflow_external_module_missing">未找到提供模块 %1$s 的外部应用。</string>
+    <string name="error_vflow_external_module_connect_failed">无法连接到 %1$s。</string>
+    <string name="error_vflow_external_module_timeout_title">扩展超时</string>
+    <string name="error_vflow_external_module_timeout">%1$s 未在限定时间内返回。</string>
+    <string name="error_vflow_external_module_failed_title">扩展执行失败</string>
+    <string name="error_vflow_external_module_failed">外部扩展返回失败。</string>
+    <string name="error_vflow_external_module_exception_title">扩展执行异常</string>
+    <string name="error_vflow_external_module_unknown">发生了未知错误</string>
 </resources>

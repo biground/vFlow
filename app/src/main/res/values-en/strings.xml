@@ -390,7 +390,7 @@
     <string name="workflow_list_sort_name">Name order</string>
     <string name="workflow_list_sort_recent_modified">Recently modified</string>
     <string name="workflow_list_sort_favorites_first">Favorites first</string>
-    <string name="workflow_list_menu_grid_view">Grid view</string>
+    <string name="workflow_list_menu_grid_view">Compact view</string>
     <string name="workflow_list_menu_list_view">List view</string>
     <string name="workflow_list_menu_backup_all">Back Up All Workflows</string>
     <string name="workflow_list_menu_import_restore">Import/Restore Workflows</string>
@@ -458,6 +458,10 @@
     <string name="settings_shell_preference_desc">For executing screenshots, Shell commands, and other operations</string>
     <string name="settings_btn_shell_shizuku">Shizuku</string>
     <string name="settings_btn_shell_root">Root</string>
+    <string name="settings_btn_shell_core">Core</string>
+    <string name="settings_core_shell_permission_desc">Choose Core\'s default execution permission</string>
+    <string name="settings_btn_shell_core_shell">Core(Shell)</string>
+    <string name="settings_btn_shell_core_root">Core(Root)</string>
     <string name="settings_button_run_diagnostic">Run Key Diagnostic</string>
     <string name="settings_button_key_tester">Key Tester</string>
     <string name="settings_button_crash_reports">Crash Reports</string>
@@ -934,6 +938,7 @@
     <string name="text_turned_on">Turned On</string>
     <string name="text_turned_off">Turned Off</string>
     <string name="text_add_new_item">Add New Item</string>
+    <string name="overlay_ui_menu_choice_title">Choose an Option</string>
     <string name="button_click_select_image">Click to Select Image</string>
     <string name="text_workflow_to_call">Workflow to Call</string>
     <string name="text_select_image_to_find">Select Image to Find on Screen</string>
@@ -1272,6 +1277,8 @@
     <string name="permission_desc_bluetooth">Used to control device Bluetooth on/off state.</string>
     <string name="permission_name_write_settings">Modify System Settings</string>
     <string name="permission_desc_write_settings">Used for system-level settings like screen brightness adjustment.</string>
+    <string name="permission_name_write_secure_settings">Modify Secure Settings</string>
+    <string name="permission_desc_write_secure_settings">Allows vFlow to directly modify secure system settings for operations such as enabling the accessibility service automatically.</string>
     <string name="permission_name_location">Fine Location</string>
     <string name="permission_desc_location">Required on some Android versions to access saved Wi-Fi lists.</string>
     <string name="permission_name_nearby_wifi">Nearby Wi-Fi Devices</string>
