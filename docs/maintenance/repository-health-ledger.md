@@ -8,10 +8,10 @@
 - 基线来源：detached HEAD，提交同时位于本地 `ai/master`
 - 基线 HEAD：`632f060f6aeae0b0bda9953618ef860e5f6122bf`
 - 当前分支：`ai/repository-health`
-- 最新检查到的 HEAD：`6ef84c09cd1006fdd62cdfff21dd71d0f135fce4`（RH-001～RH-161 代码、测试与账本提交检查点）
+- 最新检查到的 HEAD：`1ace9970ecfdc9cff53795bd8c44a326716de4b0`（RH-001～RH-162 代码、测试与账本提交检查点）
 - 用户原有改动：无；目标开始时 `git status --porcelain=v1 -uall`、暂存区 diff 和工作区 diff 均为空。
-- 当前提交状态：RH-001～RH-161 的代码、测试和当时账本已分 12 个主题 commit 提交；最新提交为 `6ef84c09 fix(截图悬浮层): 修复调用取消后的资源清理`。下一行保留的是目标早期形成的历史改动范围摘要，不代表当前 diff。
-- 当前权威未提交状态：RH-162 的 `FindImageModuleUIProvider.kt` 单行安全日志收敛与本账本更新；测试工作区为空，暂存区为空。
+- 当前提交状态：RH-001～RH-162 的代码、测试和当时账本已分批提交；最新提交为 `1ace9970 fix(图像编辑器): 收敛相册编码异常日志`。下一行保留的是目标早期形成的历史改动范围摘要，不代表当前 diff。
+- 当前权威未提交状态：RH-163 的逐视图异常隔离、最小回归测试与本账本收口记录；暂存区为空。
 - 本目标产生的未提交改动：本账本文件；`app/build.gradle.kts` 关闭 AAB 语言资源拆分（RH-001）；Manifest 将收藏工作流悬浮面板 Service 改为仅应用内可启动（RH-002）；两代备份规则排除远程 API token SharedPreferences（RH-003）；core 并发排空 shell 子进程 stdout/stderr 并新增 JVM 回归测试（RH-004）；core 强停应用 wrapper 让反射失败真实返回失败并新增 JVM 回归测试（RH-005）；clipboard listener 在注册失败时正确终止已启动 HandlerThread（RH-006）；Bluetooth/NFC 状态探测恢复异常后的既有回退链（RH-007）；native 按键测试模式不再隐式派发正式工作流事件（RH-008）；App watcher 正确处理 pidof 缺失并用 ps 回退（RH-009）；Input/Power wrapper 将底层失败传播到既有 success 字段（RH-010）；ActivityTask 按 Android 公共字段契约解析任务信息并新增 JVM 回归测试（RH-011）；触摸回放拒绝会导致近乎永久休眠的非法速度并新增 JVM 回归测试（RH-012）；ROOT Core 启动脚本改为由子 shell 安全自删并新增 JVM shell 回归测试（RH-019）；工作流交互请求用内部 request ID 隔离并发结果并补充 JVM 回归测试（RH-020）；IME 与 Shizuku 日志改为只记录输入/命令长度（RH-021、RH-024）；App Root 与 Shizuku 子进程并发排空 stdout/stderr 并新增真实进程回归测试（RH-022、RH-023）；UiInspector 销毁复用逐视图清理并停止记录完整 selector（RH-025、RH-026）；Pointer overlay 复用绘制 RectF，并阻止已取消动画执行陈旧完成回调，附 JVM 门控测试（RH-027、RH-028）；VoiceTrigger 在 API 29 使用兼容的前台服务类型并新增 JVM 回归测试（RH-029）；仓库 API 的四条 HTTP 路径始终关闭 Response，并新增本地失败响应连接回收测试（RH-039）；GitHub Release 的 UTC 发布时间按正确 instant 解析并新增固定时区回归测试（RH-040）；版本历史以 100 条/页并跟随 GitHub next Link 取全 release，附两页本地 API 回归测试（RH-041）；GitHub Release 三个官方可空字段安全映射为空字符串并补充 null JSON 回归测试（RH-042）；工作流步骤失败不再被完成通知覆盖，未捕获异常不再被广播为 Finished，并新增终态判定 JVM 回归测试（RH-045）；工作流详细日志按 executionInstanceId 隔离并使用线程安全缓冲/时间格式，附隔离与并发追加测试（RH-046）；执行 Job 以 lazy 创建并在启动前注册，附零挂起协程时序测试（RH-047）；运行实例集合改为 workflow/instance 双层并发 map，附并发注册/注销/读取测试（RH-048）；execute 同步保护重入检查至实例注册，附 JVM 方法修饰符回归测试（RH-049）；Break 在跳过 Count/ForEach 尾模块前精确弹出所属循环状态，并补充嵌套循环栈回归测试（RH-050）；子工作流终止失败原样返回 CallWorkflow 模块并进入父步骤既有错误策略，附传播回归测试（RH-051）；子工作流使用与父步骤结构隔离的循环栈，并补充上下文隔离回归测试（RH-052）；执行工作目录仅用可信 UUID 命名并保持在 temp 根下，附路径边界回归测试（RH-053）；JavaScript Iterable 转换只物化一次集合并补充真实 Rhino JVM 回归测试（RH-056）；Lua Map 代理按需扫描后继键、不再为每次 pairs 推进复制全部键，并补充 JVM 回归测试（RH-057）；执行详细日志 formatter 使用稳定 ROOT locale，消除本目标引入的静态默认语言捕获（RH-059）；全局变量三条复合写入口在单例 monitor 上串行，并补充 JVM 并发契约测试（RH-060）；工作流整表四条写入口共用进程级 monitor，避免多实例/API 并发覆盖快照，并补充 JVM 并发契约测试（RH-061）；触发约束评估原样传播协程取消而普通异常仍 fail closed，并补充 JVM 回归测试（RH-063）；文件夹整表两条写入口共用进程级 monitor，避免 API/UI 多实例并发覆盖快照，并补充 JVM 回归测试（RH-064）；用户模块安装、预检和删除共用规范化直接子目录边界，阻止 manifest ID 逃出 modules 目录，并补充 JVM 路径回归测试（RH-065）；模块注册表读写和运行期整表重建共用进程级 monitor，避免后台执行观察空/部分注册表，并补充 JVM 并发契约测试（RH-066）；模块安装失败或成功提交后递归清理完整 staging 根，并补充 JVM 清理回归测试（RH-067）；冲突安装取消/跳过及提交失败共用显式会话 disposal，避免已准备 staging 失去引用，并补充 JVM 回归测试（RH-068）；模块提交现在检查源目录、旧目标清理、建目录、复制和即时加载结果，失败不再伪报安装成功，并补充 JVM 契约测试（RH-069）；用户脚本模块重新按 `magic_variable` flag 从原始/已解析变量来源取值，修复 VObject 迁移造成的禁用失效，并补充 JVM 回归测试（RH-071）；Lua bridge 以受限 userdata 保留 VImage/VFile，并按 manifest 输出 type hint 生成对应复杂 VObject，恢复官方脚本图像/文件链，附真实 Luaj 回归测试（RH-072）；用户模块加载在注册前预计算 inputs/outputs/permissions，拒绝会在惰性访问器崩溃的畸形 manifest（RH-073）；文档可选的 category/author/version 在 Gson 绕过 Kotlin 默认构造时仍回退既有默认值（RH-074）。
 
 - 最近增量：省略 `magic_variable` 时按文档恢复默认启用，而显式 false 仍保持禁用（RH-075）；用户模块在产生 InstallSession 前完成现有 manifest 惰性访问器校验，失败不会再先覆盖磁盘目标（RH-076）；enum 输入按文档要求非空且不含 null 的字符串 options（RH-077）；弱等于在空字符串无法与另一值共同数字化时继续走既有文本比较，不再把任意非空文本判为相等（RH-083）；Else 复用同 pairing 的块导航，不再读取已闭合异类块内的内层 If 结果（RH-084）；Count Loop 的字符串、静态 Number 与运行时 VNumber 统一做精确 Long 转换，不再截断小数或接受非有限/越界数值（RH-085）；UI 事件等待不再把父协程取消当成可重试等待，恢复工作流停止/超时的结构化取消边界（RH-086）；Activity/悬浮窗在销毁调用栈同步发布现有 closed 事件，且晚到通知不再重建已注销 session tombstone（RH-087）；Activity 返回键事件在 `finish()` 前同步进入现有 session flow，固定其先于 closed 的既有事件顺序（RH-088）；当前时间模块对未知时区不再静默回退 GMT，静态与运行时共用严格且兼容 legacy/offset 的解析边界（RH-090）；ISO 时间携带所选时区真实 offset，星期名称也与同一时区的日期/数字保持一致（RH-091）；离散随机数步数改用 Long 范围，超过 Int 的合法上半区不再永久不可达（RH-092）；JSON 对象、数组与 null 在解析输出边界递归保留为现有 VObject 类型（RH-093）；文本拼接重新接受当前类型系统的 VList 并按元素文本值输出（RH-094）；字符提取先按剩余长度限制数量，避免超大正 count 溢出后误返回空文本（RH-095）；文件读取缓冲区按已声明范围归一（RH-096）；创建文件名重新受所选目录的单段名称边界约束（RH-097）；Shell 文件读取以私有 marker 区分空 payload 与通用成功文案（RH-098）；自定义编辑器重建前调用既有 holder cleanup（RH-100）；载入变量编辑器恢复 Copy 模式时同步显示对应帮助文案（RH-101）；调整图片编辑器的首次加载与滑杆预览统一归属 holder scope，并在现有 cleanup 生命周期取消（RH-102）；中值降噪保留未参与计算的输入边界，不再写出透明黑边框（RH-103）；调整图片的三个新 Bitmap 效果在替换后及时释放旧的自有全尺寸副本（RH-104）；调整图片的 10 个有符号滑杆恢复文档声明的 -100～100 下界，四个非负参数保持 0～100（RH-105）；四个图像变换模块不再把 Bitmap 编码失败的部分文件发布为成功 VImage（RH-106），且 Coil 图像加载的协程取消重新原样传播给执行器，不再误报普通模块失败（RH-107）；Rotate/Scale 统一按 Bitmap identity 只回收独立变换结果，identity 旋转不再回收 Coil 源图（RH-108）；Scale 在任何图像分配前拒绝非有限比例，正无穷不再饱和成最大 Int 尺寸并越过普通异常边界（RH-109）；保存图片从取得源输入流起就以完整保存事务归属标准 `use`，目标创建/打开失败、异常与成功均关闭源流（RH-111），Q+ 保存事务在未完成时删除新建 pending URI（RH-112），content URI 则按 provider MIME 与原 URI 扩展的可识别映射保持原始字节、MediaStore 类型和文件名扩展一致（RH-114）；HTTP 文件上传诊断不再把富文本、变量表达式或图像 URI 直写 Logcat，并统一受现有工作流诊断开关控制（RH-115）。network 全目录的 13 个生产文件与 4 个既有测试现已完整阅读；九条模块 OkHttp 请求通过共享可取消响应快照绑定工作流 Job，停止/超时会取消 Call、关闭响应并原样传播取消（RH-116）；HTTP/Discord/Bark/Webhook 的发送进度只显示请求 origin，不再复制 userinfo、路径凭据、查询或 fragment（RH-117）。RH-117 的强制全量验证还捕获 RH-048 registry 并发快照的单元素 `toList` 竞态，现已用一次允许的验证补救改为安全 collection snapshot 并完成全量复验；GetIp 的公网查询也已复用同一可取消 OkHttp 边界，不再让同步 HttpURLConnection 在取消后继续占用 Default worker（RH-119）。飞书未缓存令牌的同步网络请求与 cache monitor、授权码消费和清空操作共用同一事务边界，确认存在取消及 UI 等锁阻塞风险，但无局部方案能同时保持单航班刷新和缓存代际语义，已标记 RH-120 deferred。飞书素材上传的既有 20MB 上限现已在流读取边界生效，超限输入只消费到第一个多余字节，不再先完整物化到堆（RH-121）。
@@ -85,9 +85,9 @@
 - `AutoGLMModuleUIProvider.kt` 已关闭：完整核对 provider、共享 `partial_agent_editor`、`RichTextView`、模块输入默认值、`ActionEditorSheet` 的创建/变量插入/保存读回链及该 provider 的全部历史。保存按钮在验证前统一调用 `readFromEditor`，instruction 变量插入又直接修改同一个带 tag 的 RichTextView，因此缺少文本变化回调不会丢失持久值；AutoGLM 也没有依赖 instruction 实时重建的动态输入。服务商只允许 bigmodel/custom，编辑器上游会先做 enum normalization；unknown fallback 不进入受支持数据链。holder 只持有普通 View/RichTextView 引用，没有协程、线程、receiver、Bitmap、流或额外 cleanup 所有权。共享布局遗留的隐藏工具标题只属视觉留白；`max_steps` 的 1～50 Slider 与执行端无最大值仍缺少“夹取/拒绝/扩展”三者中的唯一产品契约，均低于健康修复门槛。该文件无生产 diff、无新 candidate。
 - `FindElementModule.kt` 已关闭：完整读取生产文件、默认参数/执行上下文、Chat direct-tool 调用链、`VScreenElement` 快照边界及相关历史，完成 RH-151/RH-152。无条件扫描守卫在 VObject 默认值下已失去原阻断作用，但 Chat direct-tool 明确把无 text/ID/class 的 `all_elements` 宽扫描定义为当前能力，单独删除守卫只属清理；`checked` 对非 checkable 节点的语义、`depth_limit` 越界值处理均缺少可唯一选择的产品契约。child recycle 只影响 API 29～32 可选对象池且无持续引用/profile；中心距离 Int 平方溢出缺少真实屏幕坐标路径；完整快照/`all_text` 的大小限制会改变公开输出。以上均低于修复门槛，不修改或另立候选。
 - `FindImageModuleUIProvider.kt` 剩余分类：截图外层 broad catch 在 holder 父 Job 取消时会先写一条误导 error，但随后同一已取消上下文的 `withContext(Main)` 会原样抛出取消，既有 RH-161 cleanup 也已执行；没有终态、UI 或资源偏差，单独消除一条日志低于门槛。Base64 预览 Bitmap 由当前 ImageView drawable 持有，替换 drawable 或销毁 View 后可由 GC 释放；没有持续静态引用、profile 或崩溃证据，手工 recycle 反而可能和绘制竞态，低于门槛。截图 `uriToBase64` 只处理 vFlow 自有 temp 文件，当前可抛编码门控也不含路径，异常日志暂无敏感输入证据；gallery `encodeImageToBase64` 的外部 content URI 异常日志已由 RH-162 收敛为异常类型摘要。该 provider 已关闭。
-- 下一扫描位置：单独分类 `ScreenCaptureOverlay.dismiss()` 的逐视图异常隔离；不得重开 RH-161/RH-162，也不得混入裁剪编码、临时文件或 sibling overlay。分类完成后按 interaction 目录基线清单推进下一文件。
+- 下一扫描位置：RH-163 已闭环；继续按 interaction 目录基线清单推进下一文件，不得重开 RH-161～RH-163，也不得混入裁剪编码、临时文件或 sibling overlay。
 - 连续完整无新合格修复项扫描次数：0
-- 最近一次账本核对：2026-08-07 RH-162 验证后分支仍为 `ai/repository-health`、HEAD 为 `6ef84c09cd1006fdd62cdfff21dd71d0f135fce4`；RH-161 提交完成时工作区和暂存区均为空，当前未提交文件仅为 RH-162 的单行生产补丁与本账本，暂存区为空。目标开始时没有用户改动；账本 RH-001～RH-162 连续且无重复，状态为 126 fixed/21 deferred/15 rejected/0 candidate。
+- 最近一次账本核对：2026-08-25 RH-163 转绿后分支仍为 `ai/repository-health`、提交前 HEAD 为 `1ace9970ecfdc9cff53795bd8c44a326716de4b0`；当前未提交文件仅为 RH-163 的生产代码、测试与本账本，暂存区为空。目标开始时没有用户改动；账本 RH-001～RH-163 连续且无重复，状态为 127 fixed/21 deferred/15 rejected/0 candidate。
 
 ## 交付授权与提交检查点
 
@@ -108,6 +108,7 @@
   - `b43d0e81` `fix(交互自动化): 修复代理与图像链路稳定性`
   - `7cef39dd` `docs(维护): 记录仓库健康修复进展`
   - `6ef84c09` `fix(截图悬浮层): 修复调用取消后的资源清理`
+  - `1ace9970` `fix(图像编辑器): 收敛相册编码异常日志`
 
 ## 问题记录
 
@@ -2388,8 +2389,20 @@
 - 修改内容：只把 gallery 编码 catch 的一条 `DebugLogger.e(..., e)` 改为不携带 throwable 的 `error_type=${e.javaClass.simpleName}` 摘要；输入 URI、流、Bitmap、编码事务、返回值和调用方均未修改，也没有新增 helper、开关、分支或依赖。
 - 为什么不构成功能变更：相册选择、解码、JPEG/Base64、失败时恢复旧值、回调和 Toast 完全不变；只阻止平台异常消息中的外部 URI 进入 system/crash logs，并保留稳定阶段和异常类型用于诊断。
 - 修复前验证：对提交点 `HEAD:FindImageModuleUIProvider.kt` 运行精确源码门控，输出 `pre_fix_unsafe=true pre_fix_safe=false` 并按预期 exit 1；AOSP `ContentResolver` 当前源码再次确认 provider 缺失/恢复失败会把 `uri` 拼入 `FileNotFoundException`，`DebugLogger.e(..., throwable)` 又会把完整 stack trace 写入 system log 与最近 200 条 crash buffer。该改动客观上仅替换一条无分支日志字段，按 TDD skill 单行例外不新增独立单元测试。
-- 修复后验证：同一当前源码门控输出 `current_unsafe=false current_safe=true`、exit 0。固定环境强制聚焦 `FindImageModuleTest` 成功（31s，32 个 task 全部执行）；interaction 全包加 `ScreenCaptureOverlayTest` 成功（31s，32 个 task 全部执行，相关 8 suites/34 tests/0 failures/0 errors/0 skipped）；随后强制完整 app JVM 测试成功（43s，32 个 task 全部执行），154 份同批 XML 为 707 tests/0 failures/0 errors/0 skipped，mtime 跨度 0.006 秒。`git diff --check`、空暂存区与强制 buildDex 后 tracked Core assets 检查均通过。
-- 当前 diff 与风险：生产 diff 精确 1+/1-，另有本账本更新，尚未提交。异常类型的 `simpleName` 在匿名异常类上可能为空，但稳定阶段仍保留且不会泄露 URI；若后续日志重新携带 throwable/sourceUri、相关验证失败或诊断明确证明异常类型不足，以新证据重开。本项正式修复一次，未使用生产补救。
+- 修复后验证：同一当前源码门控输出 `current_unsafe=false current_safe=true`、exit 0。固定环境强制聚焦 `FindImageModuleTest` 成功（31s，32 个 task 全部执行）；interaction 全包加 `ScreenCaptureOverlayTest` 成功（31s，32 个 task 全部执行，相关 8 suites/34 tests/0 failures/0 errors/0 skipped）；随后强制完整 app JVM 测试成功（43s，32 个 task 全部执行），154 份同批 XML 为 707 tests/0 failures/0 errors/0 skipped，mtime 跨度 0.006 秒。上下文恢复后的提交前复验再次以固定环境强制运行聚焦测试与完整 `:app:testDebugUnitTest --rerun-tasks --no-configuration-cache`，两轮均为 32 个 task 全部执行并 `BUILD SUCCESSFUL`，分别耗时 53s 与 35s；最终 154 份 XML 为 707 tests/0 failures/0 errors/0 skipped，mtime 跨度 0.005 秒。`git diff --check`、空暂存区与强制 buildDex 后 tracked Core assets 检查均通过。
+- 相关 commit 与风险：`1ace9970` 中生产 diff 精确 1+/1-，同批包含当时账本更新。异常类型的 `simpleName` 在匿名异常类上可能为空，但稳定阶段仍保留且不会泄露 URI；若后续日志重新携带 throwable/sourceUri、相关验证失败或诊断明确证明异常类型不足，以新证据重开。本项正式修复一次，未使用生产补救。
+
+### RH-163 — 截图悬浮层首个视图移除异常会跳过全屏裁剪层清理
+
+- 指纹：`app + app/src/main/java/com/chaomixian/vflow/ui/overlay/ScreenCaptureOverlay.kt + dismiss + 生命周期/悬浮窗泄漏 + fabRoot 与 cropRoot 共用单一 try 导致前者移除异常跳过后者`
+- 状态：`fixed`
+- 证据与根因：`dismiss()` 先清空静态 `activeOverlay`、取消自有 scope，再在一个 `try` 中依次移除 `fabRoot` 与 `cropRoot`；第一处抛异常会直接进入唯一 catch，第二处完全不执行。Android 当前 AOSP `WindowManagerGlobal.removeView` 会在目标 View 不再登记时通过 `findViewLocked(..., required=true)` 抛出 `IllegalArgumentException("View=... not attached to window manager")`（[平台源码](https://android.googlesource.com/platform/frameworks/base/+/master/core/java/android/view/WindowManagerGlobal.java#588)）。同文件 `showCropView()` 已显式 catch 悬浮按钮移除异常并继续创建、组装和 `addView(cropRoot)`，因此可形成 `fabRoot` 仍为非空陈旧引用而不透明全屏 `cropRoot` 已附着的状态；后续 dismiss 再遇同一未附着异常时会跳过全屏层清理。WindowManagerGlobal 会继续持有已附着 View，View 的 toolbar/crop callbacks 又捕获 overlay，且 `activeOverlay` 已清空，结果不是一次 GC 延迟，而是可持续遮挡/拦截屏幕直到进程或外部窗口状态变化。RH-025 已在同仓 `UiInspectorService.cleanupViews` 用逐视图独立 catch 固定相同的多 overlay 清理不变量。
+- 涉及文件和符号：`ScreenCaptureOverlay.showCropView/dismiss`、`fabRoot`、`cropRoot` 与 `activeOverlay`；唯一生产入口仍是 `FindImageModuleUIProvider.captureAndCropScreen`。平台边界为 `WindowManagerGlobal.removeView/findViewLocked`，同仓参考为 `UiInspectorService.cleanupViews`。
+- 预期不变量：dismiss 对两个可能存在的 WindowManager View 各尝试一次；任一移除失败不得阻止另一个，成功移除时仍清空对应字段，失败字段保持现有可重试状态。静态 active ownership、scope 取消、Bitmap 延迟回收、正常按钮→裁剪转换、URI/null 结果、日志、公开 API、权限和交互均不变；不得在本项修改 `showCropView()`、裁剪编码、临时文件或 `RegionSelectionOverlay`。
+- 修改前工作区核对：分支为 `ai/repository-health`、HEAD `1ace9970ecfdc9cff53795bd8c44a326716de4b0`；目标开始时没有用户改动。RH-162 已提交，生产代码与测试工作区为空，暂存区为空；当前未提交内容只有本账本的提交检查点、复验记录与候选登记。`ScreenCaptureOverlay.kt` 及现有三项 `ScreenCaptureOverlayTest.kt` 均无 diff，本项不会覆盖用户改动或重开 RH-161。
+- 修改内容与验证：现有同包 JVM 测试增加一项最小行为测试，让第一个移除操作抛 `IllegalArgumentException` 并断言第二个操作仍执行；包内 `removeScreenCaptureOverlayViews` 仅把两个现有 remove+字段清空块隔离为独立 best-effort 操作，保留“仅成功后清空字段”的既有语义，不增加依赖、状态或产品分支。
+- 修复前验证：新增一项行为测试后，以固定环境强制运行 `:app:testDebugUnitTest --tests 'com.chaomixian.vflow.ui.overlay.ScreenCaptureOverlayTest' --rerun-tasks --no-configuration-cache`；30 个 Gradle task 全部实际执行，`:app:compileDebugUnitTestKotlin` 只在测试第 20 行以 `Unresolved reference 'removeScreenCaptureOverlayViews'` 失败，exit 1。生产 `ScreenCaptureOverlay.kt` 尚未为 RH-163 修改，得到有效 RED。
+- 修复后验证：2026-08-25 以固定 OpenJDK 17 与 Android SDK 环境强制重跑同一聚焦命令，32 个 Gradle task 全部实际执行并 `BUILD SUCCESSFUL`，确认首个移除异常不再阻断第二个视图清理。当前风险仅为移除失败的字段仍保留以供既有重试路径使用；未改变 overlay 结果、编码、权限或交互。
 
 ## 验证记录
 
@@ -2579,13 +2592,15 @@
 - RH-160 绿灯闭环：两条入口共用一次 JPEG 事务，compress false 经门控进入既有 null 失败路径，输入流由 `use` 关闭，源图与可选缩放图由 finally 按 identity 逆序回收。聚焦 11 项、interaction＋OpenCV 33 项和完整 app 704 项测试全部成功，三轮均强制执行 32 个 task；16 项事务/RH-153～RH-159 结构不变量、`git diff --check`、空暂存区与强制 buildDex 后 tracked assets 检查通过，状态改为 fixed且未使用补救。
 - RH-001～RH-160 提交检查点：在代码内容不变且 704 项完整 app JVM 验证仍为新鲜依据的前提下，按配置、Core、服务宿主、数据更新、执行引擎、脚本模块、数据模块、图像模块、网络模块、外部集成和交互自动化拆为 11 个中文 Conventional Commits；每批暂存前均核对精确文件集合并通过 `git diff --cached --check`。提交后工作区只剩本账本，代码提交点为 `b43d0e81`。
 - RH-161 红绿闭环：三项 overlay 退出行为测试经测试类型噪声收敛后，只因计划 helper 缺失而 RED；最小 finally 边界接入后，聚焦 3 项、FindImage 联合、interaction＋overlay 34 项及完整 app 707 项测试全部成功，后四轮均强制执行 32 个 task。源码接线、`git diff --check`、空暂存区与 tracked assets 检查通过，状态改为 fixed 且未使用补救。
-- RH-162 单行日志闭环：提交点源码门控以 `unsafe=true/safe=false`、exit 1 精确 RED；只把 gallery 编码 throwable 改为异常类型摘要后，当前门控以 `unsafe=false/safe=true` 转绿。固定环境聚焦、interaction＋overlay 与强制完整 app JVM 三轮均成功，完整 XML 为 154 suites/707 tests/0 failures/0 errors/0 skipped；`git diff --check`、空暂存区与 tracked assets 检查通过，状态改为 fixed 且未使用补救。
+- RH-162 单行日志闭环：提交点源码门控以 `unsafe=true/safe=false`、exit 1 精确 RED；只把 gallery 编码 throwable 改为异常类型摘要后，当前门控以 `unsafe=false/safe=true` 转绿。固定环境聚焦、interaction＋overlay 与强制完整 app JVM 三轮均成功；上下文恢复后提交前又强制重跑聚焦与全量两轮，最终完整 XML 为 154 suites/707 tests/0 failures/0 errors/0 skipped。`git diff --check`、空暂存区与 tracked assets 检查通过，状态改为 fixed 且未使用补救。
+- RH-162 提交检查点：`1ace9970 fix(图像编辑器): 收敛相册编码异常日志` 精确提交 provider 一行安全日志与当时账本；提交后生产代码、测试和暂存区为空，仅后补的提交检查点与恢复后复验记录留在账本工作区。
+- RH-163 红绿闭环：最小行为测试先因 helper 缺失得到 unresolved-reference RED；逐视图独立 best-effort 边界接入后，2026-08-25 固定环境聚焦测试强制执行 32 个 task 并成功，状态改为 fixed。
 
 ## 下一轮具体动作
 
-1. 分类 `ScreenCaptureOverlay.dismiss()` 的逐视图异常隔离；若不达到门槛，记录确定性结论并推进 interaction 目录下一文件，不修改裁剪编码、临时文件或 sibling overlay。
+1. 继续按 interaction 目录基线文件清单逐文件扫描；先查账本关闭指纹，不重复处理 RH-137～RH-163。
 2. 继续按 interaction 目录基线文件清单逐文件扫描；先查账本关闭指纹，不重复处理 RH-137～RH-160。
 3. 后续到达 `core/utils` 时复查 `VFlowImeManager` 完整 Base64/明文发送日志信号。
 4. 新候选仍须先登记证据、不变量和工作区归属，再按 TDD 与最小补丁逐项闭环；低于门槛的线索只分类，不修改。
-5. 已关闭 RH-001～RH-162 不重复打开，除非出现新测试失败、分析结果、性能数据或相关代码变化；RH-157 只按其条目的新证据条件重开。
+5. 已关闭 RH-001～RH-163 不重复打开，除非出现新测试失败、分析结果、性能数据或相关代码变化；RH-157 只按其条目的新证据条件重开。
 6. 整个健康目标满足终止条件后，提交剩余账本/代码批次，重新核对干净的 `ai/master` 工作树，合并本分支并在合并结果上完成全量验证；随后先导出并校验手机当前 base/split APK 回滚包，再构建、安装和验证新包。设备未连接时不得伪报备份或安装完成。

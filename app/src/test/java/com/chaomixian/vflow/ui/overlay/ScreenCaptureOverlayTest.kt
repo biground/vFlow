@@ -14,6 +14,21 @@ import org.junit.Test
 class ScreenCaptureOverlayTest {
 
     @Test
+    fun `second overlay removal runs after first failure`() {
+        val removals = mutableListOf<String>()
+
+        removeScreenCaptureOverlayViews(
+            removeFab = {
+                removals += "fab"
+                throw IllegalArgumentException("view is not attached")
+            },
+            removeCrop = { removals += "crop" },
+        )
+
+        assertEquals(listOf("fab", "crop"), removals)
+    }
+
+    @Test
     fun `normal result is returned after cleanup`() = runBlocking {
         var cleanupCalls = 0
 
